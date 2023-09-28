@@ -11,5 +11,6 @@ import lombok.Data;
 public class OnBoardBusinessResponse {
 
 	String code;
+	String id;
 	String message;
 }

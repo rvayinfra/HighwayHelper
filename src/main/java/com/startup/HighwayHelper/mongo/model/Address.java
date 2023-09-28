@@ -11,6 +11,8 @@ public class Address {
 	
 	private String landmark;
 	
+	private Location location;
+	
 	private String pincode;
 	
 	private String district;

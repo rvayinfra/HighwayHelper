@@ -24,5 +24,5 @@ public class CustomCorsFilter extends OncePerRequestFilter {
 		}
 		filterChain.doFilter(request, response);
 	}
-
+ 
 }
