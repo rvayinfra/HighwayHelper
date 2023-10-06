@@ -1,20 +1,18 @@
 package com.startup.HighwayHelper.controller;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.InputStreamResource;
-import org.springframework.core.io.Resource;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.gridfs.GridFsResource;
 import org.springframework.data.mongodb.gridfs.GridFsTemplate;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.amazonaws.util.IOUtils;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
@@ -35,6 +34,7 @@ import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
+import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +53,15 @@ public class AdminController {
 
 	@Autowired
 	GridFsTemplate gridFsTemplate;
+
+	@Autowired
+	AwsS3Utils awsS3Utils;
+
+	@GetMapping(path = "/getCertificatesNames")
+	public List<String> getCertificatesNames() {
+
+		return HighwayHelperConstants.FILES_REQUIRED_BY_BUSINESS;
+	}
 
 	@PostMapping(path = "/onBoardBusiness", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public OnBoardBusinessResponse onboardBusiness(@RequestBody @Valid OnBoardBusinessRequest onBoardBusinessRequest)
@@ -81,11 +90,9 @@ public class AdminController {
 
 	}
 
-	@PostMapping("/uploadDocs/{id}")
+	@PostMapping("/uploadCertificates/{id}")
 	public ResponseEntity<String> uploadPDFs(@PathVariable String id, @RequestParam Map<String, MultipartFile> fileMap)
 			throws IOException, HHDomainException {
-
-		List<Certificate> DBCertificateList = new ArrayList<>();
 
 		try {
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
@@ -94,62 +101,126 @@ public class AdminController {
 				return ResponseEntity.ok("Business unit not found");
 			}
 
-			DBCertificateList = businessDBObjet.getCertificates();
+			List<Certificate> dbCertificateList = businessDBObjet.getCertificates() == null ? new ArrayList<>()
+					: businessDBObjet.getCertificates();
 
-			if (DBCertificateList == null) {
-				DBCertificateList = new ArrayList<>();
-			}
+			String filePath = HighwayHelperConstants.BUSINESS_CERTIFCATES_FILEPATH_PATTERN.formatted(id);
 
-			for (Map.Entry<String, MultipartFile> entry : fileMap.entrySet()) {
-				String fileName = UUID.randomUUID().toString() + "_" + entry.getValue().getOriginalFilename();
-				InputStream inputStream = entry.getValue().getInputStream();
-				gridFsTemplate.store(inputStream, fileName, entry.getValue().getContentType());
-				Certificate certificate = getCertificate(entry.getKey(), fileName);
+			// Updating an existing document or pushing a new document which is not present
+			// in our records
+			// Update the document if it exists or else create a new entry
 
-				if (DBCertificateList != null && !DBCertificateList.isEmpty()) {
-					Certificate certNeedtoremove = null;
-					for (Certificate DBCertificate : DBCertificateList) {
-						if (DBCertificate.getType().equals(certificate.getType())) {
-							certNeedtoremove = DBCertificate;
-							gridFsTemplate
-									.delete(new Query(Criteria.where("filename").is(DBCertificate.getFileName())));
+			fileMap.entrySet().stream().forEach((entry) -> {
 
-						}
+				Certificate matchedCertifcate = getCertificateObject(entry.getKey(), dbCertificateList);
 
+				if (matchedCertifcate != null) {
+
+					// Existing file update so passing same file name which updates the file
+					try {
+						awsS3Utils.uploadToS3Bucket(filePath.concat(matchedCertifcate.getFileName()),
+								entry.getValue().getInputStream());
+					} catch (IOException e) {
+						log.error("Exception occured in reading the input stream from the file attached : " + e);
+						return;
 					}
-					if (certNeedtoremove != null)
-						DBCertificateList.remove(certNeedtoremove);
 
-					//					DBCertificateList.removeIf(i -> i.getType().equals(certificate.getType()));
+					// No db update is needed as same file is updated
+				} else {
+					// Creating a new file
+					String fileName = UUID.randomUUID().toString() + "_" + entry.getValue().getOriginalFilename();
+					InputStream inputStream;
+					try {
+						inputStream = entry.getValue().getInputStream();
+					} catch (IOException e) {
+						log.error("Exception occured in reading the input stream from the file attached : " + e);
+						return;
+					}
+					awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
+					Certificate certificate = getCertificate(entry.getKey(), fileName);
+					dbCertificateList.add(certificate);
+
 				}
-
-				DBCertificateList.add(certificate);
-			}
+			});
 
 			Map<String, Object> updateMap = new HashMap<>();
-
-			updateMap.put("certificates", DBCertificateList);
-
+			updateMap.put("certificates", dbCertificateList);
+			// Saving the new collection to DB
 			businessDomainService.updateBusinessFieldsbyId(id, updateMap);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while uploadDocument for id " + id + "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		return ResponseEntity.ok(DBCertificateList.toString());
+		return ResponseEntity.ok().body("Files Uploaded Successfully");
 	}
 
+	@GetMapping(path = "/downloadCertificate")
+	public Object downloadCertificate(@RequestParam(name = "certificateName") String certificateName,
+			@RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
+
+		log.debug("Received a valid request to fetch certificate : " + certificateName + " for Business id : " + id);
+		try {
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+
+			if (businessDBObjet == null) {
+				return ResponseEntity.ok("Business unit not found");
+			}
+
+			List<Certificate> dbCertificateList = businessDBObjet.getCertificates() == null ? new ArrayList<>()
+					: businessDBObjet.getCertificates();
+
+			Certificate certificate = getCertificateObject(certificateName, dbCertificateList);
+
+			if (certificate == null) {
+				return ResponseEntity.ok("Requested file not found");
+			} else {
+
+				String filePath = HighwayHelperConstants.BUSINESS_CERTIFCATES_FILEPATH_PATTERN.formatted(id);
+				ByteArrayInputStream is = awsS3Utils
+						.downloadFileFromS3Bucket(filePath.concat(certificate.getFileName()));
+
+				return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+						.header(HttpHeaders.CONTENT_DISPOSITION,
+								ContentDisposition.attachment().filename(certificate.getFileName()).build().toString())
+						.body(IOUtils.toByteArray(is));
+			}
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while downloading certificate " + certificateName + "with message "
+					+ e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+	}
+
+	// File is expected to be {CertificateType}_{CertificateNumber}
 	private Certificate getCertificate(String key, String fileName) {
 		Certificate certificate = new Certificate();
 		String[] parts = key.split("_");
-		if (parts.length > 2) {
-			certificate.setType(parts[1]);
+		if (parts.length > 1) {
+			certificate.setType(parts[0]);
 			certificate.setNumber(parts[parts.length - 1]);
 		} else {
 			certificate.setNumber(parts[parts.length - 1]);
 		}
 		certificate.setFileName(fileName);
 		return certificate;
+	}
+
+	private Certificate getCertificateObject(String fileName, List<Certificate> list) {
+
+		// Getting type from the file
+		String type = fileName.split("_")[0];
+
+		Optional<Certificate> exists = list.stream().filter((certificate) -> certificate.getType().equals(type))
+				.findFirst();
+
+		if (exists.isPresent()) {
+			return exists.get();
+		} else {
+			return null;
+		}
 	}
 
 }
