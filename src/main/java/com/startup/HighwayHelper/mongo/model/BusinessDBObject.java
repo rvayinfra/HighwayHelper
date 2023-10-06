@@ -1,5 +1,8 @@
 package com.startup.HighwayHelper.mongo.model;
 
+import java.util.Date;
+import java.util.List;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.Data;
@@ -16,7 +19,23 @@ public class BusinessDBObject {
 	
 	private String name;
 	
+	private String phoneNo;
+	
 	private Address address;
+	
+	private UserInfo ownerInfo;
+	
+	private Date createdDate;
+	
+	private Date updatedDate;
+	
+	private UserInfo approvedby;
+	
+	private UserInfo createdByUser;
+	
+	private UserInfo modifiedByUser;
+	
+	private List<Certificate> certificates;
 	
 }
 
