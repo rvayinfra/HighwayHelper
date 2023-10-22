@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.amazonaws.util.IOUtils;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
@@ -34,6 +36,7 @@ import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
+import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import jakarta.validation.Valid;
@@ -90,11 +93,13 @@ public class AdminController {
 
 	}
 
-	@PostMapping("/uploadCertificates/{id}")
-	public ResponseEntity<String> uploadPDFs(@PathVariable String id, @RequestParam Map<String, MultipartFile> fileMap)
+	@PostMapping(path= "/uploadCertificates/{id}" , produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Object> uploadPDFs(@PathVariable String id, @RequestParam Map<String, MultipartFile> fileMap)
 			throws IOException, HHDomainException {
 
+		List<UploadCertificateResponse> response = new ArrayList<>();
 		try {
+			
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
 
 			if (businessDBObjet == null) {
@@ -120,9 +125,11 @@ public class AdminController {
 					try {
 						awsS3Utils.uploadToS3Bucket(filePath.concat(matchedCertifcate.getFileName()),
 								entry.getValue().getInputStream());
+						response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
 					} catch (IOException e) {
 						log.error("Exception occured in reading the input stream from the file attached : " + e);
-						return;
+						response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+						return; //only skips this interation
 					}
 
 					// No db update is needed as same file is updated
@@ -134,9 +141,11 @@ public class AdminController {
 						inputStream = entry.getValue().getInputStream();
 					} catch (IOException e) {
 						log.error("Exception occured in reading the input stream from the file attached : " + e);
-						return;
+						response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+						return; //only skips this interation
 					}
 					awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
+					response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
 					Certificate certificate = getCertificate(entry.getKey(), fileName);
 					dbCertificateList.add(certificate);
 
@@ -152,7 +161,10 @@ public class AdminController {
 			log.error("Exception occured while uploadDocument for id " + id + "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		return ResponseEntity.ok().body("Files Uploaded Successfully");
+		
+	    ObjectMapper mapper = new ObjectMapper();
+	    mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
 	}
 
 	@GetMapping(path = "/downloadCertificate")
