@@ -35,10 +35,4 @@ public class MongoDBConfig extends AbstractMongoClientConfiguration {
 		return MongoClients.create(settings);
 	}
 	
-	@Bean
-    public GridFsTemplate gridFsTemplate(MongoDatabaseFactory mongoDbFactory, MongoTemplate mongoTemplate) {
-        return new GridFsTemplate(mongoDbFactory, mongoTemplate.getConverter());
-    }
-	
-
 }

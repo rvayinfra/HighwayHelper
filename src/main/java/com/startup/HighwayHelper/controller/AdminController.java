@@ -11,7 +11,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -29,12 +28,14 @@ import org.springframework.web.multipart.MultipartFile;
 import com.amazonaws.util.IOUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
+import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
@@ -53,9 +54,6 @@ public class AdminController {
 
 	@Autowired
 	BusinessDomainService businessDomainService;
-
-	@Autowired
-	GridFsTemplate gridFsTemplate;
 
 	@Autowired
 	AwsS3Utils awsS3Utils;
@@ -204,6 +202,23 @@ public class AdminController {
 					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
+	}
+	
+	@GetMapping(path = "/businesslist")
+	public BusinessListResponse getBusinessListByTypeandRegion(@RequestParam(name = "type") String type,
+			@RequestParam(name = "region") String region) throws HHDomainException {
+		List<BusinessDTO> businessDTOList = new ArrayList<>();
+		try {
+			 businessDTOList = businessDomainService.findBusinessbyTypeAndRegion(type, region);
+			 
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTOList);
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while getting businessList for region " + region + "with message "
+					+ e.getMessage());
+			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,businessDTOList);
+		}
+		
 	}
 
 	// File is expected to be {CertificateType}_{CertificateNumber}

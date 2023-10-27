@@ -1,12 +1,17 @@
 package com.startup.HighwayHelper.mongo.service;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import com.mongodb.client.result.UpdateResult;
+import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
@@ -43,6 +48,22 @@ public class BusinessDomainService {
 		}
 	}
 	
+	public List<BusinessDTO> findBusinessbyTypeAndRegion(String type, String region) throws HHDomainException {
+		
+		List<BusinessDTO> businessDTOList = new ArrayList<>();
+		try {
+			
+			List<BusinessDBObject> businessDBList = businessTemplate.findAllByTypeAndRegion(type, region);
+
+			businessDTOList = transformToBusinessDTOList(businessDBList);
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+		return businessDTOList;
+	}
+	
 	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap) throws HHDomainException {
 
 		try {
@@ -61,6 +82,7 @@ public class BusinessDomainService {
 		businessObj.setType(onBoardBusinessReq.getType());
 		businessObj.setName(onBoardBusinessReq.getName());
 		businessObj.setAddress(onBoardBusinessReq.getAddress());
+		businessObj.setRegion(onBoardBusinessReq.getAddress().getState());
 		businessObj.setPhoneNo(onBoardBusinessReq.getPhoneNo());
 		businessObj.setOwnerInfo(onBoardBusinessReq.getOwnerInfo());
 		businessObj.setCreatedDate(new Date());
@@ -69,6 +91,30 @@ public class BusinessDomainService {
 		businessObj.setCreatedByUser(createdbyUser);
 
 		return businessObj;
+
+	}
+	
+	private List<BusinessDTO> transformToBusinessDTOList(List<BusinessDBObject> businessDBObjectList) {
+		List<BusinessDTO> businessDTOList=new ArrayList<>();
+		if(!CollectionUtils.isEmpty(businessDBObjectList)) {
+			businessDTOList=businessDBObjectList.stream().map(busineessObj->transformToBusinessDTO(busineessObj)).collect(Collectors.toList());
+		}
+		return businessDTOList;
+	}
+	
+	private BusinessDTO transformToBusinessDTO(BusinessDBObject businessDBObject) {
+		
+		BusinessDTO businessDTO = new BusinessDTO();
+		businessDTO.setId(businessDBObject.getId());
+		businessDTO.setType(businessDBObject.getType());
+		businessDTO.setName(businessDBObject.getName());
+		businessDTO.setAddress(businessDBObject.getAddress());
+		businessDTO.setPhoneNo(businessDBObject.getPhoneNo());
+		businessDTO.setOwnerInfo(businessDBObject.getOwnerInfo());
+		businessDTO.setCreatedDate(businessDBObject.getCreatedDate());
+		businessDTO.setUpdatedDate(businessDBObject.getUpdatedDate());
+		businessDTO.setApprovalStatus(businessDBObject.getApprovalStatus());
+		return businessDTO;
 
 	}
 }

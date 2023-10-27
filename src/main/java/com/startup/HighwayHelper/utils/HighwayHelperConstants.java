@@ -58,6 +58,8 @@ public class HighwayHelperConstants {
 	public static String HH_FILE_UPLOADED_SUCCESSFULLY = "File Uploaded Successfully";
 	public static String HH_FILE_UPLOAD_FAILED = "File Upload Failed";
 	
+	public static String HH_HTTP_SUCCESS_CODE = "200";
+	
 	//User String.format() to fill the %s with the business id so that the certificates are seggrated
 	public static String BUSINESS_CERTIFCATES_FILEPATH_PATTERN = "/Documents/%s/Certificates/";
 	

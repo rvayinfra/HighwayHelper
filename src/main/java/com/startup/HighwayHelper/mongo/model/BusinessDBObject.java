@@ -23,11 +23,16 @@ public class BusinessDBObject {
 	
 	private Address address;
 	
+	//need to set based on the location (as of now taking state in future better to maintain clusters)
+	private String region;
+	
 	private UserInfo ownerInfo;
 	
 	private Date createdDate;
 	
 	private Date updatedDate;
+	
+	private String approvalStatus;
 	
 	private UserInfo approvedby;
 	

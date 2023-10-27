@@ -1,5 +1,6 @@
 package com.startup.HighwayHelper.mongo.template;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -39,6 +40,24 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		BusinessDBObject businessDBObj = null;
 		try {
 			businessDBObj = mongoOps().findById(businessDBObjectId, BusinessDBObject.class);
+		} catch (Exception e) {
+
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+		return businessDBObj;
+
+	}
+	
+	public List<BusinessDBObject> findAllByTypeAndRegion(String type,String region) throws HHDomainException {
+		List<BusinessDBObject> businessDBObj = null;
+		try {
+			Criteria criteria = new Criteria().andOperator(
+		            Criteria.where("type").is(type),
+		            Criteria.where("region").is(region)
+		        );
+			Query query=new Query(criteria);
+			businessDBObj = mongoOps().find(query, BusinessDBObject.class);
 		} catch (Exception e) {
 
 			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
