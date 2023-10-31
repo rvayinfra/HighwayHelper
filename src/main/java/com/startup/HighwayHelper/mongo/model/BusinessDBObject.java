@@ -42,6 +42,18 @@ public class BusinessDBObject {
 	
 	private List<Certificate> certificates;
 	
+	public static class BusinessDBObjectPaths{
+
+		public static final String NAME = "name";
+		public static final String TYPE = "type";
+		public static final String PINCODE = "address.pincode";
+		public static final String DISTRICT = "address.district";
+		public static final String STATE = "address.state";
+		public static final String COUNTRY = "address.country";
+		public static final String REGION = "region";
+
+	}
+	
 }
 
 

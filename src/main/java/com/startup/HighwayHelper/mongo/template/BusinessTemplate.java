@@ -53,8 +53,8 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		List<BusinessDBObject> businessDBObj = null;
 		try {
 			Criteria criteria = new Criteria().andOperator(
-		            Criteria.where("type").is(type),
-		            Criteria.where("region").is(region)
+		            Criteria.where(BusinessDBObject.BusinessDBObjectPaths.TYPE).is(type),
+		            Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i")
 		        );
 			Query query=new Query(criteria);
 			businessDBObj = mongoOps().find(query, BusinessDBObject.class);
@@ -65,6 +65,30 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		}
 		return businessDBObj;
 
+	}
+	
+	public List<BusinessDBObject> findbyCriteria(String name,String type,String pincode,String district,String state,String country,String region) throws HHDomainException {
+		List<BusinessDBObject> businessDBObjs = null;
+		try {
+
+			Query query = new Query();
+
+			if(name!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.NAME).regex(name, "i"));
+			if(type!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.TYPE).is(type));
+			if(pincode!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.PINCODE).regex(pincode, "i"));
+			if(district!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.DISTRICT).regex(district, "i"));
+			if(state!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.STATE).regex(state, "i"));
+			if(country!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.COUNTRY).regex(country, "i"));
+			if(region!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i"));
+
+			businessDBObjs = mongoOps().find(query, BusinessDBObject.class);
+
+		} catch (Exception e) {
+
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+		return businessDBObjs;
 	}
 	
 	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap)

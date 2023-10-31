@@ -204,8 +204,8 @@ public class AdminController {
 		}
 	}
 	
-	@GetMapping(path = "/businesslist")
-	public BusinessListResponse getBusinessListByTypeandRegion(@RequestParam(name = "type") String type,
+	@GetMapping(path = "/getBusinessList")
+	public BusinessListResponse getBusinessListByTypeandRegion(@RequestParam(name = "type", defaultValue = "RESTRAUNT") String type,
 			@RequestParam(name = "region") String region) throws HHDomainException {
 		List<BusinessDTO> businessDTOList = new ArrayList<>();
 		try {
@@ -219,6 +219,26 @@ public class AdminController {
 			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,businessDTOList);
 		}
 		
+	}
+	
+	@GetMapping(path = "/getBusinessListbyFields")
+	public BusinessListResponse getListOfBusiness(@RequestParam(name = "name", required = false) String name , 
+			@RequestParam(name = "type" , defaultValue = "RESTRAUNT") String type,
+			@RequestParam(name = "pincode" , required = false) String pincode,
+			@RequestParam(name = "district", required = false) String district,
+			@RequestParam(name = "state", required = false) String state,
+			@RequestParam(name = "country", required = false) String country,
+			@RequestParam(name = "region") String region) throws HHDomainException {
+		List<BusinessDTO> businessDTOList = new ArrayList<>();
+		try {
+
+			businessDTOList= businessDomainService.findBusinessbyCrtieria(name,type,pincode,district,state,country,region);
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTOList);
+		} catch (HHDomainException e) {
+			log.error("Exception occured while fetching the business with names " + name + "with message "
+					+ e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
 	}
 
 	// File is expected to be {CertificateType}_{CertificateNumber}

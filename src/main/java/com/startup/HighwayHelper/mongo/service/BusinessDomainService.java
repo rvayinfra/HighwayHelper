@@ -64,6 +64,23 @@ public class BusinessDomainService {
 		return businessDTOList;
 	}
 	
+	public List<BusinessDTO> findBusinessbyCrtieria(String name, String type, String pincode, String district,
+			String state, String country,String region) throws HHDomainException {
+
+		try {
+
+			List<BusinessDTO> businessList = new ArrayList<>();
+			businessTemplate.findbyCriteria(name, type, pincode, district, state, country,region).forEach((businessDBObj) -> {
+				businessList.add(transformToBusinessDTO(businessDBObj));
+			});
+			return businessList;
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+	
 	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap) throws HHDomainException {
 
 		try {
