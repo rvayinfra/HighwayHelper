@@ -49,7 +49,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @RestController
 @Slf4j
-@PreAuthorize("hasAuthority('SCOPE_ADMIN')")
+@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER')")
 public class AdminController {
 
 	@Autowired
@@ -151,7 +151,7 @@ public class AdminController {
 			});
 
 			Map<String, Object> updateMap = new HashMap<>();
-			updateMap.put("certificates", dbCertificateList);
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.CERTIFICATES, dbCertificateList);
 			// Saving the new collection to DB
 			businessDomainService.updateBusinessFieldsbyId(id, updateMap);
 

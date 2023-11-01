@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -56,7 +57,10 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		            Criteria.where(BusinessDBObject.BusinessDBObjectPaths.TYPE).is(type),
 		            Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i")
 		        );
+			
 			Query query=new Query(criteria);
+			Sort sort = Sort.by(Sort.Order.asc(BusinessDBObject.BusinessDBObjectPaths.CREATEDDATE));
+			query.with(sort);
 			businessDBObj = mongoOps().find(query, BusinessDBObject.class);
 		} catch (Exception e) {
 
@@ -80,7 +84,8 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 			if(state!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.STATE).regex(state, "i"));
 			if(country!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.COUNTRY).regex(country, "i"));
 			if(region!=null) query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i"));
-
+			Sort sort = Sort.by(Sort.Order.asc(BusinessDBObject.BusinessDBObjectPaths.CREATEDDATE));
+			query.with(sort);
 			businessDBObjs = mongoOps().find(query, BusinessDBObject.class);
 
 		} catch (Exception e) {

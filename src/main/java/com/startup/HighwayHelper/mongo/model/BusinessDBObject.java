@@ -42,6 +42,8 @@ public class BusinessDBObject {
 	
 	private List<Certificate> certificates;
 	
+	private List<MenuItem> menuItems;
+	
 	public static class BusinessDBObjectPaths{
 
 		public static final String NAME = "name";
@@ -50,7 +52,11 @@ public class BusinessDBObject {
 		public static final String DISTRICT = "address.district";
 		public static final String STATE = "address.state";
 		public static final String COUNTRY = "address.country";
+		public static final String CREATEDDATE = "createdDate";
+		public static final String UPDATEDDATE = "updatedDate";
 		public static final String REGION = "region";
+		public static final String CERTIFICATES = "certificates";
+		public static final String MENUITEMS = "menuItems";
 
 	}
 	

@@ -1,9 +1,12 @@
 package com.startup.HighwayHelper.mongo.service;
 
+import java.awt.Menu;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,9 +17,13 @@ import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
+import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.template.BusinessTemplate;
+import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
+
+import jakarta.validation.Valid;
 
 @Service
 public class BusinessDomainService {
@@ -134,4 +141,52 @@ public class BusinessDomainService {
 		return businessDTO;
 
 	}
+
+	public MenuItem addMenuItem(@Valid MenuItemRequest menuItemRequest, BusinessDBObject businessDBObjet)
+			throws HHDomainException {
+		MenuItem menuItemObj = transformToMenuItem(menuItemRequest,businessDBObjet.getName());
+		try {
+			List<MenuItem> dbMenuItem = businessDBObjet.getMenuItems();
+			if (CollectionUtils.isEmpty(dbMenuItem)) {
+				dbMenuItem = new ArrayList<>();
+			}
+			Optional<MenuItem> menuitem = dbMenuItem.stream()
+					.filter(item -> (item.getName().equalsIgnoreCase(menuItemObj.getName())
+							&& item.getCategory().equalsIgnoreCase(menuItemObj.getCategory())))
+					.findFirst();
+			if (menuitem.isPresent()) {
+				dbMenuItem.remove(menuitem.get());
+			}
+			dbMenuItem.add(menuItemObj);
+			Map<String, Object> updateMap = new HashMap<>();
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.MENUITEMS, dbMenuItem);
+			// Saving the new collection to DB
+
+			businessTemplate.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
+		} catch (HHDomainException e) {
+			throw e;
+		}
+
+		return menuItemObj;
+	}
+	
+	private MenuItem transformToMenuItem(MenuItemRequest menuItemRequest, String bName) {
+		MenuItem menuItem=new MenuItem();
+		menuItem.setId(menuItemRequest.getId());
+		menuItem.setCategory(menuItemRequest.getCategory());
+		menuItem.setName(menuItemRequest.getName());
+		menuItem.setSubcategory(menuItemRequest.getSubcategory());
+		menuItem.setDescription(menuItemRequest.getDescription());
+		menuItem.setIngredients(menuItemRequest.getIngredients());
+		menuItem.setMenutype( MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
+		menuItem.setIsAvailable(menuItemRequest.getIsAvailable());
+		menuItem.setPrice(menuItemRequest.getPrice());
+		menuItem.setItemType(menuItemRequest.getItemType());
+		menuItem.setIsHalfPlateEnabled(menuItemRequest.getIsHalfPlateEnabled());
+		menuItem.setHalfPlateDescription(menuItemRequest.getHalfPlateDescription());
+		menuItem.setHalfPlatePrice(menuItemRequest.getHalfPlatePrice());
+		menuItem.setHalfPlateQuantity(menuItemRequest.getHalfPlateQuantity());
+		return menuItem;
+	}
+	
 }

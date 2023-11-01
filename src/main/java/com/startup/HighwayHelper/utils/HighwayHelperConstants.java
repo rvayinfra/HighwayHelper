@@ -60,6 +60,11 @@ public class HighwayHelperConstants {
 	
 	public static String HH_HTTP_SUCCESS_CODE = "200";
 	
+	//Internal server error
+		public static String INVALID_DATA_ERROR_CODE = "400";
+		public static String INVALID_DATA_ERROR_MESSAGE = "Invalid data or bad request";
+
+	
 	//User String.format() to fill the %s with the business id so that the certificates are seggrated
 	public static String BUSINESS_CERTIFCATES_FILEPATH_PATTERN = "/Documents/%s/Certificates/";
 	
