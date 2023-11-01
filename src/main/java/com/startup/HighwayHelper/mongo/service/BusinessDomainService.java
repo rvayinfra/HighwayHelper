@@ -180,6 +180,7 @@ public class BusinessDomainService {
 		menuItem.setIngredients(menuItemRequest.getIngredients());
 		menuItem.setMenutype( MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
 		menuItem.setIsAvailable(menuItemRequest.getIsAvailable());
+		menuItem.setQuantity(menuItemRequest.getQuantity());
 		menuItem.setPrice(menuItemRequest.getPrice());
 		menuItem.setItemType(menuItemRequest.getItemType());
 		menuItem.setIsHalfPlateEnabled(menuItemRequest.getIsHalfPlateEnabled());
