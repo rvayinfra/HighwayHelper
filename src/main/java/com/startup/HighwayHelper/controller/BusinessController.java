@@ -1,10 +1,10 @@
 package com.startup.HighwayHelper.controller;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
@@ -22,7 +21,6 @@ import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.response.MenuItemUpdateResponse;
 import com.startup.HighwayHelper.response.MenuListResonse;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
-
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -72,6 +70,7 @@ public class BusinessController {
 	public MenuListResonse addMenuItem(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a valid request to get MenuItemList for business: " + businessId);
+		Object groupedMenu = null;
 		List<MenuItem> menuItems = null;
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -88,7 +87,8 @@ public class BusinessController {
 			}
 
 			menuItems = businessDBObjet.getMenuItems();
-
+			
+			groupedMenu = menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory , Collectors.groupingBy(MenuItem::getSubcategory)));
 			log.debug("get MenuItemList successfully for business: " + businessId);
 
 		} catch (HHDomainException e) {
@@ -96,7 +96,7 @@ public class BusinessController {
 					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId, menuItems,
+		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId, groupedMenu,
 				HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
 	}
