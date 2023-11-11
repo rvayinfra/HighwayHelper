@@ -43,26 +43,36 @@ public class BusinessController {
 
 			String user = authentication.getName();
 
-			log.info("logged in User" + authentication.getName());
+			log.info("logged in User" + user);
 			
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
 
 			if (businessDBObjet == null) {
 				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
-						businessId,menuItem.getId(), HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+						businessId,null, HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			else if(businessDBObjet.getApprovalStatus() != null && businessDBObjet.getApprovalStatus().equals(HighwayHelperConstants.APPROVED)) {
+				
+				menuItem = businessDomainService.addMenuItem(menuItemRequest,businessDBObjet);
+
+				log.debug("MenuItem added successfully for business: " + businessId +" with name: "+menuItemRequest.getName());
+				
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE,
+						businessId,menuItem.getId(), HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
+
+			}
+			else {
+				//Approval status is pending or not available
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_CODE,
+						businessId,null, HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_MESSAGE);
 			}
 
-			menuItem = businessDomainService.addMenuItem(menuItemRequest,businessDBObjet);
-
-			log.debug("MenuItem added successfully for business: " + businessId +" with name: "+menuItemRequest.getName());
-
+			
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for business: " + businessId +" with name: "+menuItemRequest.getName()
 					+ "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE,
-				businessId,menuItem.getId(), HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
 	}
 	

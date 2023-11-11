@@ -22,6 +22,7 @@ import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.template.BusinessTemplate;
 import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
+import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 
 import jakarta.validation.Valid;
 
@@ -113,7 +114,7 @@ public class BusinessDomainService {
 		UserInfo createdbyUser=new UserInfo();
 		createdbyUser.setName(userName);
 		businessObj.setCreatedByUser(createdbyUser);
-
+		businessObj.setApprovalStatus(HighwayHelperConstants.PENDING);
 		return businessObj;
 
 	}

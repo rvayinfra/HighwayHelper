@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,11 +29,13 @@ import org.springframework.web.multipart.MultipartFile;
 import com.amazonaws.util.IOUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Certificate;
+import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
 import com.startup.HighwayHelper.response.BusinessListResponse;
@@ -89,6 +92,50 @@ public class AdminController {
 		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE,
 				businessDBObjet.getId(), HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
+	}
+	
+	
+	@PostMapping(path = "/approveBusinessOnboard/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse onboardBusiness(@PathVariable String businessId) throws HHDomainException{
+		
+		log.debug("Received a valid request for approve Business onboard for id : " + businessId);
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + authentication.getName());
+
+			Map<String, Object> updateMap = new HashMap<>();
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, "APPROVED");
+			UserInfo userinfo = new UserInfo();
+			userinfo.setEmailId(user);
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDBY, userinfo);
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
+			// Saving the new collection to DB
+
+			UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
+			
+			if(result.getMatchedCount()==0) {
+				
+				//Invalid Business id
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
+						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+			else if(result.getModifiedCount() == 1) {
+				log.debug("Restraunt approved successfully, Id :" + businessId);
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_CODE,
+						businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE);
+			}
+			else {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+						businessId, HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+			}
+		} catch (HHDomainException e) {
+			log.error("Exception occured while approving onBoardBusiness for " + businessId
+					+ "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
 	}
 
 	@PostMapping(path= "/uploadCertificates/{id}" , produces = MediaType.APPLICATION_JSON_VALUE)

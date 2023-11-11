@@ -32,6 +32,8 @@ public class BusinessDBObject {
 	
 	private Date updatedDate;
 	
+	private Date approvedDate;
+	
 	private String approvalStatus;
 	
 	private UserInfo approvedby;
@@ -49,7 +51,7 @@ public class BusinessDBObject {
 		public static final String NAME = "name";
 		public static final String TYPE = "type";
 		public static final String PINCODE = "address.pincode";
-		public static final String DISTRICT = "address.district";
+		public static final String DISTRICT= "address.district";
 		public static final String STATE = "address.state";
 		public static final String COUNTRY = "address.country";
 		public static final String CREATEDDATE = "createdDate";
@@ -57,7 +59,9 @@ public class BusinessDBObject {
 		public static final String REGION = "region";
 		public static final String CERTIFICATES = "certificates";
 		public static final String MENUITEMS = "menuItems";
-
+		public static final String APPROVALSTATUS = "approvalStatus";
+		public static final String APPROVEDBY = "approvedby";
+		public static final String APPROVEDDATE = "approvedDate";
 	}
 	
 }

@@ -50,6 +50,18 @@ public class HighwayHelperConstants {
 
 	public static String HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE = "13";
 	public static String HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE = "Restraunt added successfully. Our office would come to inspect";
+	
+	public static String HH_RESTRAUNT_ONBOARD_APPROVED_CODE = "14";
+	public static String HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE = "Business onboard successfull. Kindly proceed with services inclusion.";
+	
+	public static String HH_INVALID_BUSINESS_ID_CODE = "15";
+	public static String HH_INVALID_BUSINESS_MESSAGE = "Business id supplied is invalid. Kindly insert a valid id.";
+	
+	public static String HH_RESTRAUNT_APPROVAL_PENDING_CODE = "16";
+	public static String HH_RESTRAUNT_APPROVAL_PENDING_MESSAGE = "Business approval is still in pending status. Kindly wait for the approval to proceed further";
+	
+	public static String HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE = "17";
+	public static String HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE = "Menu added successfully.";
 
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";
@@ -71,5 +83,9 @@ public class HighwayHelperConstants {
 	public static List<String> FILES_REQUIRED_BY_BUSINESS = Arrays.asList("FoodLicenseCerficate", "GSTCerficate",
 			"TradeLicenseCertificate", "WaterLicenseCertificate", "PestControlCertificate");
 
+	
+	//Business Status
+	public static String APPROVED = "APPROVED";
+	public static String PENDING = "PENDING";
 }
 
