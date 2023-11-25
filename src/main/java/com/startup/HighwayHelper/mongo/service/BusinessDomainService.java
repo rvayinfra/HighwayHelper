@@ -151,6 +151,9 @@ public class BusinessDomainService {
 			if (CollectionUtils.isEmpty(dbMenuItem)) {
 				dbMenuItem = new ArrayList<>();
 			}
+			if(menuItemObj.getId()==null){
+				menuItemObj.setId(businessDBObjet.getId()+"_"+(dbMenuItem.size()+1));
+			}
 			Optional<MenuItem> menuitem = dbMenuItem.stream()
 					.filter(item -> (item.getName().equalsIgnoreCase(menuItemObj.getName())
 							&& item.getCategory().equalsIgnoreCase(menuItemObj.getCategory())))
@@ -188,6 +191,29 @@ public class BusinessDomainService {
 		menuItem.setHalfPlateDescription(menuItemRequest.getHalfPlateDescription());
 		menuItem.setHalfPlatePrice(menuItemRequest.getHalfPlatePrice());
 		menuItem.setHalfPlateQuantity(menuItemRequest.getHalfPlateQuantity());
+		return menuItem;
+	}
+
+	public MenuItem updateMenuItem(MenuItem menuItem, BusinessDBObject businessDBObj) throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		List<MenuItem> dbMenuItems=businessDBObj.getMenuItems();
+		Optional<MenuItem> menuitem = dbMenuItems.stream()
+				.filter(item -> (item.getName().equalsIgnoreCase(menuItem.getName())
+						&& item.getCategory().equalsIgnoreCase(menuItem.getCategory())))
+				.findFirst();
+		if (menuitem.isPresent()) {
+			dbMenuItems.remove(menuitem.get());
+		}
+		dbMenuItems.add(menuItem);
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.MENUITEMS, dbMenuItems);
+		// Saving the new collection to DB
+
+		try {
+			businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
+		} catch (HHDomainException e) {
+			// TODO Auto-generated catch block
+			throw e;
+		}
 		return menuItem;
 	}
 	

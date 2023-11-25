@@ -5,14 +5,13 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Data
 @JsonRootName("MenuItemRequest")
 public class MenuItemRequest {
 
-	private Long id;
+	private String id;
 	
 	@NotBlank(message ="The name should not be null or empty")
 	@NotNull(message ="The name should not be null or empty")

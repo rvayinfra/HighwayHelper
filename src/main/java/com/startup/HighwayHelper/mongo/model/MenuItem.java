@@ -1,11 +1,13 @@
 package com.startup.HighwayHelper.mongo.model;
 
+import java.util.List;
+
 import lombok.Data;
 
 @Data
 public class MenuItem {
 	
-	private Long id;
+	private String id;
 	private String name;
     private String description;
     private String ingredients;
@@ -20,6 +22,7 @@ public class MenuItem {
     private double price;
     private String itemType;
     private Boolean isAvailable;  // to make unavailable when item completed or not available
+    private List<Document> Images;
 
 
 public enum MenuType {

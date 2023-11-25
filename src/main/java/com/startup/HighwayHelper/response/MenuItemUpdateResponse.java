@@ -12,6 +12,6 @@ public class MenuItemUpdateResponse {
 
 	String code;
 	String businessId;
-	Long menuItemId;
+	String menuItemId;
 	String message;
 }

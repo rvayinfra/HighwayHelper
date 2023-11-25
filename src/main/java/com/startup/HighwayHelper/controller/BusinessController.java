@@ -1,25 +1,39 @@
 package com.startup.HighwayHelper.controller;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
+import com.startup.HighwayHelper.mongo.model.Document;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.response.MenuItemUpdateResponse;
 import com.startup.HighwayHelper.response.MenuListResonse;
+import com.startup.HighwayHelper.response.UploadCertificateResponse;
+import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -28,15 +42,19 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER')")
 public class BusinessController {
-	
+
 	@Autowired
 	BusinessDomainService businessDomainService;
-	
-	@PostMapping(path = "/addMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public MenuItemUpdateResponse addMenuItem(@PathVariable String businessId,  @RequestBody @Valid MenuItemRequest menuItemRequest)
-			throws UserSignUpException, HHDomainException {
 
-		log.debug("Received a valid request to addMenuItem for business: " + businessId +" with name: "+menuItemRequest.getName());
+	@Autowired
+	AwsS3Utils awsS3Utils;
+
+	@PostMapping(path = "/addMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuItemUpdateResponse addMenuItem(@PathVariable String businessId,
+			@RequestBody @Valid MenuItemRequest menuItemRequest) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request to addMenuItem for business: " + businessId + " with name: "
+				+ menuItemRequest.getName());
 		MenuItem menuItem = null;
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -44,44 +62,44 @@ public class BusinessController {
 			String user = authentication.getName();
 
 			log.info("logged in User" + user);
-			
+
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
 
 			if (businessDBObjet == null) {
-				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
-						businessId,null, HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
-			}
-			else if(businessDBObjet.getApprovalStatus() != null && businessDBObjet.getApprovalStatus().equals(HighwayHelperConstants.APPROVED)) {
-				
-				menuItem = businessDomainService.addMenuItem(menuItemRequest,businessDBObjet);
+				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			} else if (businessDBObjet.getApprovalStatus() != null
+					&& businessDBObjet.getApprovalStatus().equals(HighwayHelperConstants.APPROVED)) {
 
-				log.debug("MenuItem added successfully for business: " + businessId +" with name: "+menuItemRequest.getName());
-				
+				menuItem = businessDomainService.addMenuItem(menuItemRequest, businessDBObjet);
+
+				log.debug("MenuItem added successfully for business: " + businessId + " with name: "
+						+ menuItemRequest.getName());
+
 				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE,
-						businessId,menuItem.getId(), HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
+						businessId, menuItem.getId(),
+						HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
 
-			}
-			else {
-				//Approval status is pending or not available
-				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_CODE,
-						businessId,null, HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_MESSAGE);
+			} else {
+				// Approval status is pending or not available
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_CODE, businessId,
+						null, HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_MESSAGE);
 			}
 
-			
 		} catch (HHDomainException e) {
-			log.error("Exception occured while onBoardBusiness for business: " + businessId +" with name: "+menuItemRequest.getName()
-					+ "with message " + e.getMessage());
+			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with name: "
+					+ menuItemRequest.getName() + "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 
 	}
-	
+
 	@GetMapping(path = "/getMenuList/{businessId}")
-	public MenuListResonse addMenuItem(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
+	public MenuListResonse getMenuList(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a valid request to get MenuItemList for business: " + businessId);
 		Object groupedMenu = null;
-		List<MenuItem> menuItems = null;
+		List<MenuItem> menuItems = new ArrayList<>();
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
 
@@ -97,8 +115,9 @@ public class BusinessController {
 			}
 
 			menuItems = businessDBObjet.getMenuItems();
-			
-			groupedMenu = menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory , Collectors.groupingBy(MenuItem::getSubcategory)));
+			Map<String, List<MenuItem>>   categorygroup=menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ));
+			log.info("categorygroup "+categorygroup);
+			//			groupedMenu = menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory , Collectors.groupingBy(MenuItem::getSubcategory)));
 			log.debug("get MenuItemList successfully for business: " + businessId);
 
 		} catch (HHDomainException e) {
@@ -106,9 +125,70 @@ public class BusinessController {
 					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId, groupedMenu,
+		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId, menuItems,
 				HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
 	}
 
+	@PostMapping(path = "/uploadImages/{itemId}/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Object> uploadPDFs(@PathVariable String itemId, @PathVariable String id,
+			@RequestParam Map<String, MultipartFile> fileMap) throws IOException, HHDomainException {
+
+		List<UploadCertificateResponse> response = new ArrayList<>();
+		try {
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+
+			if (businessDBObjet == null) {
+				return ResponseEntity.ok("Business unit not found");
+			}
+
+			if (CollectionUtils.isEmpty(businessDBObjet.getMenuItems())
+					|| businessDBObjet.getMenuItems().stream().noneMatch(i -> itemId.equals(i.getId()))) {
+				return ResponseEntity.ok("MenuItem not found");
+			}
+			String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id,itemId);
+			for (MenuItem menuItem : businessDBObjet.getMenuItems()) {
+				if (itemId.equals(menuItem.getId())) {
+					List<Document> dbimagesList = menuItem.getImages() == null ? new ArrayList<>()
+							: menuItem.getImages();
+					fileMap.entrySet().stream().forEach((entry) -> {
+						String fileName = entry.getValue().getOriginalFilename();
+						InputStream inputStream;
+						try {
+							inputStream = entry.getValue().getInputStream();
+						} catch (IOException e) {
+							log.error("Exception occured in reading the input stream from the file attached : " + e);
+							response.add(new UploadCertificateResponse(entry.getKey(),
+									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+							return; // only skips this interation
+						}
+						awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
+						Document document = getDocument(entry.getKey(), fileName);
+						response.add(new UploadCertificateResponse(entry.getKey(),
+								HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
+						dbimagesList.add(document);
+					});
+					menuItem.setImages(dbimagesList);
+					menuItem = businessDomainService.updateMenuItem(menuItem, businessDBObjet);
+				}
+			}
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while uploadDocument for id " + id + "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
+	}
+
+	private Document getDocument(String key, String fileName) {
+		Document document = new Document();
+		document.setId(fileName);
+		document.setName(key);
+		document.setType("jpeg");
+		return document;
+	}
 }
