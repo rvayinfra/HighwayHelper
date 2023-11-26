@@ -30,8 +30,11 @@ import com.startup.HighwayHelper.mongo.model.Document;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.request.MenuItemRequest;
+import com.startup.HighwayHelper.response.Category;
+import com.startup.HighwayHelper.response.MenuItemList;
 import com.startup.HighwayHelper.response.MenuItemUpdateResponse;
 import com.startup.HighwayHelper.response.MenuListResonse;
+import com.startup.HighwayHelper.response.SubCategory;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
@@ -98,7 +101,7 @@ public class BusinessController {
 	public MenuListResonse getMenuList(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a valid request to get MenuItemList for business: " + businessId);
-		Object groupedMenu = null;
+		MenuItemList menuItemList=new MenuItemList();
 		List<MenuItem> menuItems = new ArrayList<>();
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -115,8 +118,24 @@ public class BusinessController {
 			}
 
 			menuItems = businessDBObjet.getMenuItems();
-			Map<String, List<MenuItem>>   categorygroup=menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ));
-			log.info("categorygroup "+categorygroup);
+			Map<String, List<MenuItem>> categorygroup=menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ));
+			List<Category> categoryList=new ArrayList<>();
+			for (var entry : categorygroup.entrySet()) {
+				Category category=new Category();
+				category.setName(entry.getKey());
+				List<SubCategory> subcategoryList=new ArrayList<>();
+				Map<String, List<MenuItem>>  subCategorygroup=entry.getValue().stream().collect(Collectors.groupingBy(MenuItem::getSubcategory ));
+				for (var subentry : subCategorygroup.entrySet()) {
+					SubCategory subCategory=new SubCategory();
+					subCategory.setName(subentry.getKey());
+					subCategory.setItemList(subentry.getValue());
+					subcategoryList.add(subCategory);
+				}
+				category.setSubcategories(subcategoryList);
+				categoryList.add(category);
+			}
+			
+			menuItemList.setCategories(categoryList);
 			//			groupedMenu = menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory , Collectors.groupingBy(MenuItem::getSubcategory)));
 			log.debug("get MenuItemList successfully for business: " + businessId);
 
@@ -125,7 +144,7 @@ public class BusinessController {
 					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId, menuItems,
+		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId, menuItemList,
 				HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
 	}
