@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
@@ -139,6 +140,7 @@ public class BusinessDomainService {
 		businessDTO.setCreatedDate(businessDBObject.getCreatedDate());
 		businessDTO.setUpdatedDate(businessDBObject.getUpdatedDate());
 		businessDTO.setApprovalStatus(businessDBObject.getApprovalStatus());
+		businessDTO.setCertificates(businessDBObject.getCertificates());
 		return businessDTO;
 
 	}
@@ -215,6 +217,33 @@ public class BusinessDomainService {
 			throw e;
 		}
 		return menuItem;
+	}
+
+	public String updatefromBusinessRequest(BusinessDBObject businessDBObjet,
+			OnBoardBusinessRequest businessRequest) throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		if(StringUtils.hasText(businessRequest.getName()) ) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.NAME, businessRequest.getName());
+		}
+		if(StringUtils.hasText(businessRequest.getType())) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.TYPE,businessRequest.getType());
+		}
+		if(StringUtils.hasText(businessRequest.getPhoneNo())){
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.PHONENO,businessRequest.getPhoneNo());
+		}
+		if(businessRequest.getOwnerInfo()!=null && businessRequest.getOwnerInfo().getName()!=null) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OWNERINFO, businessRequest.getOwnerInfo());
+		}
+		if(businessRequest.getAddress()!=null && businessRequest.getAddress().getLocation()!=null) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.ADDRESS,businessRequest.getAddress());
+		}
+		try {
+			businessTemplate.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
+		} catch (HHDomainException e) {
+			// TODO Auto-generated catch block
+			throw e;
+		}
+		return businessDBObjet.getId();
 	}
 	
 }

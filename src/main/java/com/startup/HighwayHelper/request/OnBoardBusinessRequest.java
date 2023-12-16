@@ -13,6 +13,8 @@ import lombok.Data;
 @Data
 @JsonRootName(value = "OnBoardBusinessRequest")
 public class OnBoardBusinessRequest {
+	
+	private String id;
 
 	private String type;
 	

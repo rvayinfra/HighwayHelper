@@ -62,6 +62,15 @@ public class HighwayHelperConstants {
 	
 	public static String HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE = "17";
 	public static String HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE = "Menu added successfully.";
+	
+	public static String HH_RESTRAUNT_UPDATE_SUCCESSFUL_CODE = "18";
+	public static String HH_RESTRAUNT_UPDATE_SUCCESSFUL_MESSAGE = "Restraunt updated successfully. Our office would come to inspect";
+	
+	public static String HH_INVALID_MENUITEM_ID_CODE = "19";
+	public static String HH_INVALID_MENUITEM_MESSAGE = "Menu id supplied is invalid. Kindly insert a valid id.";
+	
+	public static String HH_MENU_UPDATE_SUCCESSFUL_CODE = "18";
+	public static String HH_MENU_UPDATE_SUCCESSFUL_MESSAGE = "Menu updated successfully.";
 
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";

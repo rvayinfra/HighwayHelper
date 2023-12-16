@@ -50,6 +50,9 @@ public class BusinessDBObject {
 
 		public static final String NAME = "name";
 		public static final String TYPE = "type";
+		public static final String PHONENO = "phoneNo";
+		public static final String OWNERINFO = "ownerInfo";
+		public static final String ADDRESS = "address";
 		public static final String PINCODE = "address.pincode";
 		public static final String DISTRICT= "address.district";
 		public static final String STATE = "address.state";

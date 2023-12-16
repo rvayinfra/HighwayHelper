@@ -21,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -93,6 +94,43 @@ public class AdminController {
 				businessDBObjet.getId(), HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
 	}
+	
+	@PutMapping(path = "/updateBusiness", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse updateBusiness(@RequestBody @Valid OnBoardBusinessRequest onBoardBusinessRequest)
+			throws UserSignUpException, HHDomainException {
+		String businessId=onBoardBusinessRequest.getId();
+		log.debug("Received a valid request for Business update with id: " + businessId);
+		BusinessDBObject businessDBObjet = null;
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + authentication.getName());
+			if(businessId==null) {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
+						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+
+			businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+			if(businessDBObjet==null) {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
+						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+			businessDomainService.updatefromBusinessRequest(businessDBObjet,onBoardBusinessRequest);
+			
+			log.debug("Restraunt updated successfully, id :" + businessId);
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while onBoardBusiness for " + onBoardBusinessRequest.getName()
+					+ "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_UPDATE_SUCCESSFUL_CODE,
+				businessDBObjet.getId(), HighwayHelperConstants.HH_RESTRAUNT_UPDATE_SUCCESSFUL_MESSAGE);
+
+	}
+	
 	
 	
 	@PostMapping(path = "/approveBusinessOnboard/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)

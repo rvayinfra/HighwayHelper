@@ -1,8 +1,10 @@
 package com.startup.HighwayHelper.dto;
 
 import java.util.Date;
+import java.util.List;
 
 import com.startup.HighwayHelper.mongo.model.Address;
+import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 
 import lombok.Data;
@@ -27,4 +29,6 @@ public class BusinessDTO {
 	private Date updatedDate;
 	
 	private String approvalStatus;
+	
+	private List<Certificate> certificates;
 }

@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,7 @@ import com.startup.HighwayHelper.response.Category;
 import com.startup.HighwayHelper.response.MenuItemList;
 import com.startup.HighwayHelper.response.MenuItemUpdateResponse;
 import com.startup.HighwayHelper.response.MenuListResonse;
+import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.SubCategory;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
@@ -88,6 +90,56 @@ public class BusinessController {
 				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_CODE, businessId,
 						null, HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_MESSAGE);
 			}
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with name: "
+					+ menuItemRequest.getName() + "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+
+	}
+	
+	@PostMapping(path = "/updateMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuItemUpdateResponse updateMenuItem(@PathVariable String businessId,
+			@RequestBody @Valid MenuItemRequest menuItemRequest) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request to updateMenuItem for business: " + businessId + " with id: "
+				+ menuItemRequest.getId());
+		MenuItem menuItem = null;
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + user);
+			if(businessId==null) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
+						businessId,null, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+			if (businessDBObjet == null) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			} 
+			List<MenuItem> menuItemList=businessDBObjet.getMenuItems();
+			if(!menuItemList.stream().anyMatch(i->i.getId().equalsIgnoreCase(menuItemRequest.getId()))) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_MENUITEM_ID_CODE,
+						businessId,null, HighwayHelperConstants.HH_INVALID_MENUITEM_MESSAGE);
+			}else {
+				Optional<MenuItem> dBmenuItem= menuItemList.stream().filter(i->i.getId().equalsIgnoreCase(menuItemRequest.getId())).findFirst();
+				MenuItem updatedMenuItem=updateFromMenuItemRequest(dBmenuItem.get(),menuItemRequest);
+				menuItem = businessDomainService.updateMenuItem(updatedMenuItem, businessDBObjet);
+
+				log.debug("MenuItem added successfully for business: " + businessId + " with name: "
+						+ menuItemRequest.getName());
+
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE,
+						businessId, menuItem.getId(),
+						HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
+
+			} 
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with name: "
@@ -201,6 +253,25 @@ public class BusinessController {
 		ObjectMapper mapper = new ObjectMapper();
 		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
 		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
+	}
+	
+	private MenuItem updateFromMenuItemRequest(MenuItem menuItem, MenuItemRequest menuItemRequest) {
+		menuItem.setId(menuItemRequest.getId());
+		menuItem.setCategory(menuItemRequest.getCategory());
+		menuItem.setName(menuItemRequest.getName());
+		menuItem.setSubcategory(menuItemRequest.getSubcategory());
+		menuItem.setDescription(menuItemRequest.getDescription());
+		menuItem.setIngredients(menuItemRequest.getIngredients());
+		menuItem.setMenutype( MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
+		menuItem.setIsAvailable(menuItemRequest.getIsAvailable());
+		menuItem.setQuantity(menuItemRequest.getQuantity());
+		menuItem.setPrice(menuItemRequest.getPrice());
+		menuItem.setItemType(menuItemRequest.getItemType());
+		menuItem.setIsHalfPlateEnabled(menuItemRequest.getIsHalfPlateEnabled());
+		menuItem.setHalfPlateDescription(menuItemRequest.getHalfPlateDescription());
+		menuItem.setHalfPlatePrice(menuItemRequest.getHalfPlatePrice());
+		menuItem.setHalfPlateQuantity(menuItemRequest.getHalfPlateQuantity());
+		return menuItem;
 	}
 
 	private Document getDocument(String key, String fileName) {
