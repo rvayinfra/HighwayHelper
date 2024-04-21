@@ -2,6 +2,7 @@ package com.startup.HighwayHelper.mongo.model;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -44,6 +45,8 @@ public class BusinessDBObject {
 	
 	private List<Certificate> certificates;
 	
+    private Map<String, Object> approvalData;
+	
 	private List<MenuItem> menuItems;
 	
 	public static class BusinessDBObjectPaths{
@@ -65,6 +68,7 @@ public class BusinessDBObject {
 		public static final String APPROVALSTATUS = "approvalStatus";
 		public static final String APPROVEDBY = "approvedby";
 		public static final String APPROVEDDATE = "approvedDate";
+		public static final String APPROVALDATA = "approvalData";
 	}
 	
 }

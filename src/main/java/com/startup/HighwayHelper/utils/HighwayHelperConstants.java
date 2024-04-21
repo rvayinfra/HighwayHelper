@@ -50,6 +50,7 @@ public class HighwayHelperConstants {
 
 	public static String HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE = "13";
 	public static String HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE = "Restraunt added successfully. Our office would come to inspect";
+		public static String HH_RESTRAUNT_ONBOARD_APPROVALCHECK_RESPONSE_MESSAGE = "Inspection completed.Will be Eligible for Approval Status";
 	
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_CODE = "14";
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE = "Business onboard successfull. Kindly proceed with services inclusion.";
@@ -93,7 +94,7 @@ public class HighwayHelperConstants {
 	
 	public static List<String> FILES_REQUIRED_BY_BUSINESS = Arrays.asList("FoodLicenseCerficate", "GSTCerficate",
 			"TradeLicenseCertificate", "WaterLicenseCertificate", "PestControlCertificate");
-
+	
 	
 	//Business Status
 	public static String APPROVED = "APPROVED";

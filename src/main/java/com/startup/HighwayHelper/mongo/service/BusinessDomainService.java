@@ -21,6 +21,7 @@ import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.template.BusinessTemplate;
+import com.startup.HighwayHelper.request.ApprovalRequest;
 import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
@@ -141,6 +142,7 @@ public class BusinessDomainService {
 		businessDTO.setUpdatedDate(businessDBObject.getUpdatedDate());
 		businessDTO.setApprovalStatus(businessDBObject.getApprovalStatus());
 		businessDTO.setCertificates(businessDBObject.getCertificates());
+		businessDTO.setApprovalData(businessDBObject.getApprovalData());
 		return businessDTO;
 
 	}
@@ -218,6 +220,21 @@ public class BusinessDomainService {
 		}
 		return menuItem;
 	}
+	
+	public UpdateResult updateApprovalData(Map<String, Object> approvalData, BusinessDBObject businessDBObj) throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALDATA, approvalData);
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
+
+		try {
+			return businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
+		} catch (HHDomainException e) {
+			throw e;
+			 
+		}
+	}
+
 
 	public String updatefromBusinessRequest(BusinessDBObject businessDBObjet,
 			OnBoardBusinessRequest businessRequest) throws HHDomainException {

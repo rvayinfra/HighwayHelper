@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
+import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,8 +25,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.nimbusds.jose.shaded.gson.JsonObject;
-import com.nimbusds.jose.util.JSONObjectUtils;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
@@ -36,7 +36,6 @@ import com.startup.HighwayHelper.response.Category;
 import com.startup.HighwayHelper.response.MenuItemList;
 import com.startup.HighwayHelper.response.MenuItemUpdateResponse;
 import com.startup.HighwayHelper.response.MenuListResonse;
-import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.SubCategory;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
@@ -257,16 +256,7 @@ public class BusinessController {
 		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
 		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
 	}
-	 @GetMapping("/masterDataSync")
-	    public String getConstants() {
-		 JsonObject respoObject=new JsonObject();
-		 respoObject.addProperty("MENU_TYPES", MasterDataConstants.getMenuTypes().toString());
-		 respoObject.addProperty("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness().toString());;
-		 respoObject.addProperty("ApprovalItemMap", MasterDataConstants.getApprovalitemmap().toString());
-		 List<String> regionList= getRegions();
-		 respoObject.addProperty("regions", regionList.toString());
-	     return respoObject.toString();
-	    }
+	 
 	private MenuItem updateFromMenuItemRequest(MenuItem menuItem, MenuItemRequest menuItemRequest) {
 		menuItem.setId(menuItemRequest.getId());
 		menuItem.setCategory(menuItemRequest.getCategory());
@@ -294,10 +284,4 @@ public class BusinessController {
 		return document;
 	}
 	
-	private List<String> getRegions(){
-		List<String> regionsList=new ArrayList<>();
-		regionsList.add("Karnataka");
-		regionsList.add("Bangalore");
-		return regionsList;
-	}
 }

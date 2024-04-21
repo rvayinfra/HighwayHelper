@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -38,12 +39,16 @@ import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
+import com.startup.HighwayHelper.request.ApprovalRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
+import com.startup.HighwayHelper.response.ApprovalCheckResponse;
 import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.MasterDataConstants;
+
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -131,6 +136,37 @@ public class AdminController {
 
 	}
 	
+	@PostMapping(path = "/approvalCheck/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public ApprovalCheckResponse updateMenuItem(@PathVariable String businessId,
+			@RequestBody @Valid ApprovalRequest approvalRequest) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request to updateMenuItem for business: " + businessId );
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + user);
+			if(businessId==null) {
+				return new ApprovalCheckResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
+						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+			if (businessDBObjet == null || approvalRequest==null || approvalRequest.getApprovalData().isEmpty() ) {
+				return new ApprovalCheckResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			} 
+			businessDomainService.updateApprovalData(approvalRequest.getApprovalData(),businessDBObjet);
+		}catch (HHDomainException e) {
+			log.error("Exception occured while getting MenuItemList for business: " + businessId + "with message "
+					+ e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+		return new ApprovalCheckResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId,
+				HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVALCHECK_RESPONSE_MESSAGE);
+ }
 	
 	
 	@PostMapping(path = "/approveBusinessOnboard/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -325,7 +361,19 @@ public class AdminController {
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
-
+	
+	
+	@GetMapping(path="/masterDataSync", produces = MediaType.APPLICATION_JSON_VALUE)
+    public String getConstants() {
+	 JSONObject respObject=new JSONObject();
+	 respObject.put("MENU_TYPES", MasterDataConstants.getMenuTypes());
+	 respObject.put("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness());
+	 respObject.put("ApprovalItemMap", MasterDataConstants.getApprovalitemmap());
+	 List<String> regionList= getRegions();
+	 respObject.put("regions", regionList);
+     return respObject.toString();
+    }
+	
 	// File is expected to be {CertificateType}_{CertificateNumber}
 	private Certificate getCertificate(String key, String fileName) {
 		Certificate certificate = new Certificate();
@@ -353,6 +401,15 @@ public class AdminController {
 		} else {
 			return null;
 		}
+	}
+	
+	private List<String> getRegions(){
+		List<String> regionsList=new ArrayList<>();
+		regionsList.add("Karnataka");
+		regionsList.add("KA");
+		regionsList.add("Telangana");
+		regionsList.add("AndhraPradesh");
+		return regionsList;
 	}
 
 }

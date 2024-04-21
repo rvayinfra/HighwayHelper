@@ -2,6 +2,7 @@ package com.startup.HighwayHelper.dto;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import com.startup.HighwayHelper.mongo.model.Address;
 import com.startup.HighwayHelper.mongo.model.Certificate;
@@ -31,4 +32,7 @@ public class BusinessDTO {
 	private String approvalStatus;
 	
 	private List<Certificate> certificates;
+	
+    private Map<String, Object> approvalData;
+
 }
