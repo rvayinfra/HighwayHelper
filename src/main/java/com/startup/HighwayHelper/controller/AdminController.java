@@ -37,13 +37,18 @@ import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Certificate;
+import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.request.ApprovalRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
 import com.startup.HighwayHelper.response.ApprovalCheckResponse;
 import com.startup.HighwayHelper.response.BusinessListResponse;
+import com.startup.HighwayHelper.response.BusinessResponse;
+import com.startup.HighwayHelper.response.MenuItemList;
+import com.startup.HighwayHelper.response.MenuListResonse;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
+import com.startup.HighwayHelper.response.UploadCertificateListResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
@@ -137,7 +142,7 @@ public class AdminController {
 	}
 	
 	@PostMapping(path = "/approvalCheck/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ApprovalCheckResponse updateMenuItem(@PathVariable String businessId,
+	public ApprovalCheckResponse getApprovalData(@PathVariable String businessId,
 			@RequestBody @Valid ApprovalRequest approvalRequest) throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a valid request to updateMenuItem for business: " + businessId );
@@ -213,16 +218,15 @@ public class AdminController {
 	}
 
 	@PostMapping(path= "/uploadCertificates/{id}" , produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<Object> uploadPDFs(@PathVariable String id, @RequestParam Map<String, MultipartFile> fileMap)
+	public UploadCertificateListResponse uploadPDFs(@PathVariable String id, @RequestParam Map<String, MultipartFile> fileMap)
 			throws IOException, HHDomainException {
-
 		List<UploadCertificateResponse> response = new ArrayList<>();
 		try {
 			
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
 
 			if (businessDBObjet == null) {
-				return ResponseEntity.ok("Business unit not found");
+				return new UploadCertificateListResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,null);
 			}
 
 			List<Certificate> dbCertificateList = businessDBObjet.getCertificates() == null ? new ArrayList<>()
@@ -280,10 +284,10 @@ public class AdminController {
 			log.error("Exception occured while uploadDocument for id " + id + "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		
-	    ObjectMapper mapper = new ObjectMapper();
-	    mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
-		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
+//	    ObjectMapper mapper = new ObjectMapper();
+//	    mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+		return new UploadCertificateListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,response);
+
 	}
 
 	@GetMapping(path = "/downloadCertificate")
@@ -362,6 +366,33 @@ public class AdminController {
 		}
 	}
 	
+	@GetMapping(path = "/getBusiness/{businessId}")
+	public BusinessResponse getBusinessDTO(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request to get getBusinessDTO for business: " + businessId);
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + authentication.getName());
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+			if (businessDBObjet == null) {
+				return new BusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			BusinessDTO businessDTO= businessDomainService.transformToBusinessDTO(businessDBObjet);
+			return new BusinessResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTO,HighwayHelperConstants.HH_HTTP_SUCCESS_MESSAGE);
+
+		}catch (HHDomainException e) {
+			log.error("Exception occured while fetching the business with id " + businessId + "with message "
+					+ e.getMessage());
+			return new BusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,null,HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	
 	@GetMapping(path="/masterDataSync", produces = MediaType.APPLICATION_JSON_VALUE)
     public String getConstants() {
@@ -392,15 +423,15 @@ public class AdminController {
 
 		// Getting type from the file
 		String type = fileName.split("_")[0];
-
-		Optional<Certificate> exists = list.stream().filter((certificate) -> certificate.getType().equals(type))
-				.findFirst();
-
-		if (exists.isPresent()) {
-			return exists.get();
-		} else {
-			return null;
-		}
+		String certId = fileName.split("_")[1];
+		for (Certificate certificate : list) {
+			if(certificate.getType().equals(type)&& certificate.getNumber().equals(certId) ) {
+				return certificate;
+			}else if(certificate.getType().equals(type)) {
+				list.remove(certificate);
+			}
+		}		
+			return null;		
 	}
 	
 	private List<String> getRegions(){

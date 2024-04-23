@@ -81,7 +81,7 @@ public class HighwayHelperConstants {
 	public static String HH_FILE_UPLOAD_FAILED = "File Upload Failed";
 	
 	public static String HH_HTTP_SUCCESS_CODE = "200";
-	
+	public static String HH_HTTP_SUCCESS_MESSAGE = "SUCCESS";
 	//Internal server error
 		public static String INVALID_DATA_ERROR_CODE = "400";
 		public static String INVALID_DATA_ERROR_MESSAGE = "Invalid data or bad request";

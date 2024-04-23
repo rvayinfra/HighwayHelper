@@ -129,7 +129,7 @@ public class BusinessDomainService {
 		return businessDTOList;
 	}
 	
-	private BusinessDTO transformToBusinessDTO(BusinessDBObject businessDBObject) {
+	public BusinessDTO transformToBusinessDTO(BusinessDBObject businessDBObject) {
 		
 		BusinessDTO businessDTO = new BusinessDTO();
 		businessDTO.setId(businessDBObject.getId());
