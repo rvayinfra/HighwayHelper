@@ -424,13 +424,17 @@ public class AdminController {
 		// Getting type from the file
 		String type = fileName.split("_")[0];
 		String certId = fileName.split("_")[1];
+		Certificate removable=null;
 		for (Certificate certificate : list) {
 			if(certificate.getType().equals(type)&& certificate.getNumber().equals(certId) ) {
 				return certificate;
 			}else if(certificate.getType().equals(type)) {
-				list.remove(certificate);
+				removable=certificate;
 			}
-		}		
+		}
+		if(removable!=null) {
+			list.remove(removable);
+		}
 			return null;		
 	}
 	
