@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -237,7 +238,6 @@ public class AdminController {
 			// Updating an existing document or pushing a new document which is not present
 			// in our records
 			// Update the document if it exists or else create a new entry
-
 			fileMap.entrySet().stream().forEach((entry) -> {
 
 				Certificate matchedCertifcate = getCertificateObject(entry.getKey(), dbCertificateList);
@@ -306,7 +306,7 @@ public class AdminController {
 			List<Certificate> dbCertificateList = businessDBObjet.getCertificates() == null ? new ArrayList<>()
 					: businessDBObjet.getCertificates();
 
-			Certificate certificate = getCertificateObject(certificateName, dbCertificateList);
+			Certificate certificate = getCertificateObjectforDownload(certificateName, dbCertificateList);
 
 			if (certificate == null) {
 				return ResponseEntity.ok("Requested file not found");
@@ -396,12 +396,18 @@ public class AdminController {
 	
 	@GetMapping(path="/masterDataSync", produces = MediaType.APPLICATION_JSON_VALUE)
     public String getConstants() {
+	 var authentication = SecurityContextHolder.getContext().getAuthentication();
+	 String user = authentication.getName();
+	 log.info("logged in User" + authentication.getName()+ "with authorities"+authentication.getAuthorities());
+	 List<String> scopesList = authentication.getAuthorities().stream().map( (authority) -> authority.getAuthority()).collect(Collectors.toList());
+
 	 JSONObject respObject=new JSONObject();
 	 respObject.put("MENU_TYPES", MasterDataConstants.getMenuTypes());
 	 respObject.put("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness());
 	 respObject.put("ApprovalItemMap", MasterDataConstants.getApprovalitemmap());
 	 List<String> regionList= getRegions();
 	 respObject.put("regions", regionList);
+	 respObject.put("SCOPES", scopesList);
      return respObject.toString();
     }
 	
@@ -434,6 +440,14 @@ public class AdminController {
 		}
 		if(removable!=null) {
 			list.remove(removable);
+		}
+			return null;		
+	}
+	
+	private Certificate getCertificateObjectforDownload(String fileName, List<Certificate> list) {
+		for (Certificate certificate : list) {
+			if(certificate.getFileName().equals(fileName))	
+					return certificate;
 		}
 			return null;		
 	}
