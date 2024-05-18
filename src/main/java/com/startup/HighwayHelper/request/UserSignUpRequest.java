@@ -4,7 +4,7 @@ import java.math.BigInteger;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonRootName;
-
+import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +30,7 @@ public class UserSignUpRequest {
 	@NotBlank(message ="The password should not be null or empty")
 	@NotNull(message ="The password should not be null or empty")
 	@Size(min=8, max=50 , message= "The size of password should be more than 8")
-	@Pattern(regexp = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=])(?=\\S+$).{8,}$" , message = "Password supplied is not in specified format")
+ 	@Pattern(regexp = HighwayHelperConstants.HH_PASSWORD_REGEX_PATTERN , message = "Password supplied is not in specified format")
 	private String password;
 	
 	@NotBlank(message ="The Firstname should not be null or empty")

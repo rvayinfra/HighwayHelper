@@ -50,61 +50,66 @@ public class HighwayHelperConstants {
 
 	public static String HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE = "13";
 	public static String HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE = "Restraunt added successfully. Our office would come to inspect";
-		public static String HH_RESTRAUNT_ONBOARD_APPROVALCHECK_RESPONSE_MESSAGE = "Inspection completed.Will be Eligible for Approval Status";
-	
+	public static String HH_RESTRAUNT_ONBOARD_APPROVALCHECK_RESPONSE_MESSAGE = "Inspection completed.Will be Eligible for Approval Status";
+
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_CODE = "14";
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE = "Business onboard successfull. Kindly proceed with services inclusion.";
-	
+
 	public static String HH_INVALID_BUSINESS_ID_CODE = "15";
 	public static String HH_INVALID_BUSINESS_MESSAGE = "Business id supplied is invalid. Kindly insert a valid id.";
-	
+
 	public static String HH_RESTRAUNT_APPROVAL_PENDING_CODE = "16";
 	public static String HH_RESTRAUNT_APPROVAL_PENDING_MESSAGE = "Business approval is still in pending status. Kindly wait for the approval to proceed further";
-	
+
 	public static String HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE = "17";
 	public static String HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE = "Menu added successfully.";
-	
+
 	public static String HH_RESTRAUNT_UPDATE_SUCCESSFUL_CODE = "18";
 	public static String HH_RESTRAUNT_UPDATE_SUCCESSFUL_MESSAGE = "Restraunt updated successfully. Our office would come to inspect";
-	
+
 	public static String HH_INVALID_MENUITEM_ID_CODE = "19";
 	public static String HH_INVALID_MENUITEM_MESSAGE = "Menu id supplied is invalid. Kindly insert a valid id.";
-	
+
 	public static String HH_MENU_UPDATE_SUCCESSFUL_CODE = "18";
 	public static String HH_MENU_UPDATE_SUCCESSFUL_MESSAGE = "Menu updated successfully.";
 
 	public static String HH_RESTRAUNT_ONBOARD_REJECTED_CODE = "21";
 	public static String HH_RESTRAUNT_ONBOARD_REJECTED_MESSAGE = "Business onboard REJECTED. Please contact support for further queries.";
 
+	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_CODE = "22"; 
+	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_MESSAGE = "Password Updated Successfully.";
+
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";
 	public static String HH_AUTHENTICATION_ERROR_BEARERSTRING_NOT_SUPPLIED = "JWT Token needs to start with Bearer";
-	
+
 	public static String HH_FILE_UPLOADED_SUCCESSFULLY = "File Uploaded Successfully";
 	public static String HH_FILE_UPLOAD_FAILED = "File Upload Failed";
-	
+
 	public static String HH_HTTP_SUCCESS_CODE = "200";
 	public static String HH_HTTP_SUCCESS_MESSAGE = "SUCCESS";
 	//Internal server error
-		public static String INVALID_DATA_ERROR_CODE = "400";
-		public static String INVALID_DATA_ERROR_MESSAGE = "Invalid data or bad request";
+	public static String INVALID_DATA_ERROR_CODE = "400";
+	public static String INVALID_DATA_ERROR_MESSAGE = "Invalid data or bad request";
 
-	
+
 	//User String.format() to fill the %s with the business id so that the certificates are seggrated
 	public static String BUSINESS_CERTIFCATES_FILEPATH_PATTERN = "/Documents/%s/Certificates/";
-	
+
 	public static String BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN = "/Documents/%s/%s/images";
-	
+
 	public static List<String> FILES_REQUIRED_BY_BUSINESS = Arrays.asList("FoodLicenseCerficate", "GSTCerficate",
 			"TradeLicenseCertificate", "WaterLicenseCertificate", "PestControlCertificate");
-	
-	
+
+	public static final String HH_PASSWORD_REGEX_PATTERN = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&=])(?=\\S$).{8,}$";
+
+
 	//Business Status
 	public static String APPROVED = "APPROVED";
 	public static String PENDING = "PENDING";
-	   
 
-	
+
+
 
 }
 

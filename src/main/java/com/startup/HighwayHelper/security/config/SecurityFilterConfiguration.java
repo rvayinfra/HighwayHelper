@@ -27,7 +27,9 @@ public class SecurityFilterConfiguration {
 	@Autowired
 	JwtDecoder jwtDecoder;
 
-	private static final String[] AUTH_WHITELIST = { "/login", "/User/signup","/pdf/*" };
+	private static final String[] AUTH_WHITELIST = { "/login", "/User/signup","/pdf/*"
+			,"/swagger-ui*","/swagger-ui/**","/v3/api-docs/**","/swagger-resources/**","/swagger-resources",
+			"/isUserNameAvailable" , "/updatePassword" };
 
 	private static final String[] AUTH_USER = { "/ping" };
 

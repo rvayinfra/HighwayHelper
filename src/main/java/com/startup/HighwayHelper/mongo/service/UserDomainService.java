@@ -1,18 +1,12 @@
 package com.startup.HighwayHelper.mongo.service;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.template.UserTemplate;
 import com.startup.HighwayHelper.request.UserSignUpRequest;
-import com.startup.HighwayHelper.utils.Roles;
 
 @Service
 public class UserDomainService {
@@ -31,7 +25,20 @@ public class UserDomainService {
 			throw e;
 		}
 	}
-	
+
+	public UserDBObject updateUser(UserDBObject userDBObject) throws HHDomainException {
+
+		try {
+
+			return userTemplate.save(userDBObject);
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
+
 	public UserDBObject findByUserName(String userName) throws HHDomainException {
 
 		try {
@@ -41,6 +48,19 @@ public class UserDomainService {
 		} catch (HHDomainException e) {
 
 			throw e;
+		}
+	}
+	
+	public Boolean isUserNameTaken(String userName) throws HHDomainException {
+
+		try {
+
+			userTemplate.findByUsername(userName);
+			return Boolean.TRUE;
+
+		} catch (HHDomainException e) {
+
+			return Boolean.FALSE;
 		}
 	}
 
@@ -67,7 +87,7 @@ public class UserDomainService {
 
 		try {
 			return	userTemplate.findbyRoles(roles);
-			
+
 
 		} catch (HHDomainException e) {
 
