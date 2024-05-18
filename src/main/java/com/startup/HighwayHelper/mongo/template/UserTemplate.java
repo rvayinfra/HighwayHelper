@@ -1,12 +1,17 @@
 package com.startup.HighwayHelper.mongo.template;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
 import com.startup.HighwayHelper.exception.HHDomainException;
+import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
+import com.startup.HighwayHelper.security.config.User;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 
 @Component
@@ -49,6 +54,20 @@ public class UserTemplate extends AbstractMongoTemplate {
 		}
 		return userDbObject;
 
+	}
+
+	public List<UserDBObject> findbyRoles(List<String> roles) throws HHDomainException {
+		List<UserDBObject> userList=new ArrayList<>();
+		try {
+		Query query = new Query();
+		query.addCriteria(Criteria.where(UserDBObject.UserDBObjectPaths.ROLES).in(roles));
+		userList = mongoOps().find(query, UserDBObject.class);
+	} catch (Exception e) {
+
+		throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+				HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+	}
+		return userList;
 	}
 
 }

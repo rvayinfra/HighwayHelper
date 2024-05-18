@@ -49,6 +49,8 @@ public class BusinessDBObject {
 	
 	private List<MenuItem> menuItems;
 	
+	private List<String> businessUsers;
+	
 	public static class BusinessDBObjectPaths{
 
 		public static final String NAME = "name";
@@ -69,6 +71,7 @@ public class BusinessDBObject {
 		public static final String APPROVEDBY = "approvedby";
 		public static final String APPROVEDDATE = "approvedDate";
 		public static final String APPROVALDATA = "approvalData";
+		public static final String BUSINESSUSERS = "businessUsers";
 	}
 	
 }

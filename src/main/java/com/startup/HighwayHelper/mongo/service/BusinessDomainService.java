@@ -91,6 +91,21 @@ public class BusinessDomainService {
 		}
 	}
 	
+	public BusinessDTO findBusinessbyBusinessUser(String businessUserId) throws HHDomainException {
+
+		try {
+
+			BusinessDBObject businessDBObj= businessTemplate.findbyBusinessUser(businessUserId);
+			
+			
+			return transformToBusinessDTO(businessDBObj);
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+	
 	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap) throws HHDomainException {
 
 		try {

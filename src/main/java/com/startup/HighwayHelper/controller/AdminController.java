@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,21 +41,28 @@ import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
+import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
+import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.ApprovalRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
+import com.startup.HighwayHelper.request.UserSignUpRequest;
 import com.startup.HighwayHelper.response.ApprovalCheckResponse;
 import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.BusinessResponse;
+import com.startup.HighwayHelper.response.BusinessUserListResponse;
 import com.startup.HighwayHelper.response.MenuItemList;
 import com.startup.HighwayHelper.response.MenuListResonse;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.UploadCertificateListResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
+import com.startup.HighwayHelper.response.UserSignUpResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
+import com.startup.HighwayHelper.utils.BusinessTypes;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
+import com.startup.HighwayHelper.utils.Roles;
 
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -64,11 +73,17 @@ import lombok.extern.slf4j.Slf4j;
  */
 @RestController
 @Slf4j
-@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER')")
+@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_MANAGER')")
 public class AdminController {
 
 	@Autowired
 	BusinessDomainService businessDomainService;
+	
+	@Autowired
+	private UserDomainService userDomainService;
+
+	@Autowired
+	private PasswordEncoder passwordEncoder;
 
 	@Autowired
 	AwsS3Utils awsS3Utils;
@@ -142,6 +157,81 @@ public class AdminController {
 
 	}
 	
+	@PostMapping(path = "/addBusinessUser", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public UserSignUpResponse addBusinessUser(@RequestBody @Valid UserSignUpRequest userSignUpRequest) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a request for addBusinessUser Signup with name: " + userSignUpRequest.getUserName());
+		
+		try {
+			
+			//Update the password to encrypted the password
+			userSignUpRequest.setPassword(passwordEncoder.encode(userSignUpRequest.getPassword()));
+			String reason=validateUserRequest(userSignUpRequest);
+			if(reason!=null) {
+				throw new UserSignUpException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, reason);
+			}
+			boolean isRestaurant=userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name());
+			BusinessDBObject  businessDBObjet = businessDomainService.findBusinessbyId(userSignUpRequest.getBusinessId());
+			if(businessDBObjet==null) {
+				throw new UserSignUpException(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, 
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+			
+			UserDBObject userDBObject=userDomainService.saveUser(userSignUpRequest);
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + user);
+			if(isRestaurant) {
+				Optional.ofNullable(businessDBObjet.getBusinessUsers())
+                .orElseGet(() -> {
+                    List<String> newList = new ArrayList<>();
+                    businessDBObjet.setBusinessUsers(newList);
+                    return newList;
+                })
+                .add(userDBObject.getId());
+				Map<String, Object> updateMap = new HashMap<>();
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS, Arrays.asList(userDBObject.getId()));
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new Date());
+				// Saving the new collection to DB
+
+			 businessDomainService.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
+				
+			}
+			
+			log.debug("Business User saved successfully, User :" + userSignUpRequest);
+			
+			
+			
+		} catch (HHDomainException e) {
+
+			if(e.getCode().equals(HighwayHelperConstants.USERNAME_ALREADY_EXISTS_CODE)) {
+				throw new UserSignUpException(e.getCode(), e.getMessage());
+			}
+			else {
+				throw new HHDomainException(e.getCode(), e.getMessage());
+			}
+			
+		}
+		return new UserSignUpResponse(HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_CODE, HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_MESSAGE);
+
+	}
+	private String validateUserRequest(@Valid UserSignUpRequest userSignUpRequest) {
+		List<String> roleList=getRoles();
+
+		if(!userSignUpRequest.getRoles().isEmpty() && !userSignUpRequest.getRoles().stream().allMatch(roleList::contains)) {
+			return "Invalid Roles";
+			}
+			if(userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name())) {
+				if(userSignUpRequest.getBusinessId()==null) {
+					return "RestaurantId Not Provided";
+				}				
+			}		
+			
+			return null;
+	}
+
 	@PostMapping(path = "/approvalCheck/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public ApprovalCheckResponse getApprovalData(@PathVariable String businessId,
 			@RequestBody @Valid ApprovalRequest approvalRequest) throws UserSignUpException, HHDomainException {
@@ -176,7 +266,7 @@ public class AdminController {
 	
 	
 	@PostMapping(path = "/approveBusinessOnboard/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public OnBoardBusinessResponse onboardBusiness(@PathVariable String businessId) throws HHDomainException{
+	public OnBoardBusinessResponse approveBusinessOnboard(@PathVariable String businessId) throws HHDomainException{
 		
 		log.debug("Received a valid request for approve Business onboard for id : " + businessId);
 		try {
@@ -206,6 +296,49 @@ public class AdminController {
 				log.debug("Restraunt approved successfully, Id :" + businessId);
 				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_CODE,
 						businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE);
+			}
+			else {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+						businessId, HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+			}
+		} catch (HHDomainException e) {
+			log.error("Exception occured while approving onBoardBusiness for " + businessId
+					+ "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+	}
+	
+	@PostMapping(path = "/rejectBusinessOnboard/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse rejectBusinessOnboard(@PathVariable String businessId) throws HHDomainException{
+		
+		log.debug("Received a valid request for reject Business onboard for id : " + businessId);
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + authentication.getName());
+
+			Map<String, Object> updateMap = new HashMap<>();
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, "REJECTED");
+			UserInfo userinfo = new UserInfo();
+			userinfo.setEmailId(user);
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDBY, userinfo);
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
+			// Saving the new collection to DB
+
+			UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
+			
+			if(result.getMatchedCount()==0) {
+				
+				//Invalid Business id
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
+						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+			else if(result.getModifiedCount() == 1) {
+				log.debug("Restraunt rejected successfully, Id :" + businessId);
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_REJECTED_CODE,
+						businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_REJECTED_MESSAGE);
 			}
 			else {
 				return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,
@@ -392,22 +525,59 @@ public class AdminController {
 			return new BusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,null,HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
 		}
 	}
+	
+	@GetMapping(path = "/getBusinessUsersList")
+	public BusinessUserListResponse getBusinessUsersList() throws HHDomainException {
+		List<UserDBObject> businessUsersList = new ArrayList<>();
+		try {
+			List<String> roles=Arrays.asList(Roles.RESTAURANT_MANAGER.name(),Roles.RESTAURANT_OWNER.name());
+			businessUsersList = userDomainService.findUserByRoles(roles);
+			businessUsersList.forEach(user->user.setPassword(null));
+			return new BusinessUserListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessUsersList);
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while getting businessUserList with message "
+					+ e.getMessage());
+			return new BusinessUserListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,businessUsersList);
+		}
+		
+	}
+
 
 	
 	@GetMapping(path="/masterDataSync", produces = MediaType.APPLICATION_JSON_VALUE)
-    public String getConstants() {
-	 var authentication = SecurityContextHolder.getContext().getAuthentication();
-	 String user = authentication.getName();
-	 log.info("logged in User" + authentication.getName()+ "with authorities"+authentication.getAuthorities());
-	 List<String> scopesList = authentication.getAuthorities().stream().map( (authority) -> authority.getAuthority()).collect(Collectors.toList());
-
+    public String getConstants() throws HHDomainException {
 	 JSONObject respObject=new JSONObject();
+	 var authentication = SecurityContextHolder.getContext().getAuthentication();
+	 String userName = authentication.getName();
+	 log.info("logged in User" + authentication.getName()+ "with authorities"+authentication.getAuthorities());
+	 List<String> scopesList = authentication.getAuthorities().stream().map((authority) -> authority.getAuthority())
+			 .collect(Collectors.toList());
+	 List<String> roles = getRoles();
+	 if(scopesList.contains("SCOPE_ADMIN")) {
+		 roles.removeIf(i->i.equals("SUPERUSER"));
+	 }
+	 if(scopesList.contains("SCOPE_RESTAURANT_MANAGER") || scopesList.contains("SCOPE_RESTAURANT_OWNER")) {
+		 roles.removeIf(i->i.equals("SUPERUSER")||i.equals("ADMIN"));
+		 try {
+				UserDBObject user = userDomainService.findByUserName(userName);
+
+				BusinessDTO businessDTO =	businessDomainService.findBusinessbyBusinessUser(user.getId());
+				respObject.put("businessId", businessDTO.getId());
+		 } catch (HHDomainException e) {
+			log.error("Exception occured while fetching the business for user " + userName + "with message "
+					+ e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+	 }
+	 
 	 respObject.put("MENU_TYPES", MasterDataConstants.getMenuTypes());
 	 respObject.put("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness());
 	 respObject.put("ApprovalItemMap", MasterDataConstants.getApprovalitemmap());
 	 List<String> regionList= getRegions();
 	 respObject.put("regions", regionList);
 	 respObject.put("SCOPES", scopesList);
+	 respObject.put("ROLES", roles);
      return respObject.toString();
     }
 	
@@ -459,6 +629,11 @@ public class AdminController {
 		regionsList.add("Telangana");
 		regionsList.add("AndhraPradesh");
 		return regionsList;
+	}
+	
+	private List<String> getRoles(){
+		 return	Arrays.stream(Roles.values()).map(e->e.name())
+					.collect(Collectors.toList());
 	}
 
 }

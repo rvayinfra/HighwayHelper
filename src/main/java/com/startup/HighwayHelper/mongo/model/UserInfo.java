@@ -1,5 +1,6 @@
 package com.startup.HighwayHelper.mongo.model;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -19,6 +20,8 @@ public class UserInfo {
 	@Pattern(regexp = "^[6-9]\\d{9}$" , message = "phoneNo supplied is not valid")
 	private String mobileNo;
 	
+	@NotBlank(message = "Email is mandatory")
+    @Email(message = "Email should be valid")
 	private String emailId;
 	
 }

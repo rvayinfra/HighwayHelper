@@ -114,6 +114,23 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		}
 
 	}
+
+	public BusinessDBObject findbyBusinessUser(String businessUserId) throws HHDomainException {
+		BusinessDBObject businessDBObj = null;
+		try {
+
+			Query query = new Query();
+			query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS).in(businessUserId));
+			businessDBObj = mongoOps().findOne(query, BusinessDBObject.class);
+
+		} catch (Exception e) {
+
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+		return businessDBObj;
+		
+	}
 	
 	
 

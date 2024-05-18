@@ -51,6 +51,15 @@ public class UserSignUpRequest {
 	@NotNull(message ="The DOB should not be null or empty")
 	private String dateOfBirth;
 	
-	private List<String> roles; 
+	private List<String> roles;
+	
+	
+	@NotBlank(message ="The businessType should not be null or empty")
+	@NotNull(message ="The businessType should not be null or empty")
+	private String businessType;
+	
+	private String region;
+	
+	private String businessId;
 	
 }

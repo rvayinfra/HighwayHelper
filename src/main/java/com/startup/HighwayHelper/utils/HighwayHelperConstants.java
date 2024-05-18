@@ -73,6 +73,9 @@ public class HighwayHelperConstants {
 	public static String HH_MENU_UPDATE_SUCCESSFUL_CODE = "18";
 	public static String HH_MENU_UPDATE_SUCCESSFUL_MESSAGE = "Menu updated successfully.";
 
+	public static String HH_RESTRAUNT_ONBOARD_REJECTED_CODE = "21";
+	public static String HH_RESTRAUNT_ONBOARD_REJECTED_MESSAGE = "Business onboard REJECTED. Please contact support for further queries.";
+
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";
 	public static String HH_AUTHENTICATION_ERROR_BEARERSTRING_NOT_SUPPLIED = "JWT Token needs to start with Bearer";
@@ -99,5 +102,9 @@ public class HighwayHelperConstants {
 	//Business Status
 	public static String APPROVED = "APPROVED";
 	public static String PENDING = "PENDING";
+	   
+
+	
+
 }
 

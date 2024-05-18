@@ -1,12 +1,18 @@
 package com.startup.HighwayHelper.mongo.service;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.template.UserTemplate;
 import com.startup.HighwayHelper.request.UserSignUpRequest;
+import com.startup.HighwayHelper.utils.Roles;
 
 @Service
 public class UserDomainService {
@@ -50,8 +56,23 @@ public class UserDomainService {
 		userDBObj.setPassword(signUpRequest.getPassword());
 		userDBObj.setRoles(signUpRequest.getRoles());
 		userDBObj.setUserName(signUpRequest.getUserName());
-
+		userDBObj.setBusinessType(signUpRequest.getBusinessType());
+		userDBObj.setRegion(signUpRequest.getRegion());
+		userDBObj.setBusinessId(signUpRequest.getBusinessId());
 		return userDBObj;
 
 	}
+
+	public List<UserDBObject> findUserByRoles(List<String> roles) throws HHDomainException {
+
+		try {
+			return	userTemplate.findbyRoles(roles);
+			
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
 }

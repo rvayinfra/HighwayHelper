@@ -31,6 +31,18 @@ public class UserDBObject {
 	private String dateOfBirth;
 	
 	private List<String> roles;
+	
+	private String businessType;
+	
+	private String region;
+	
+	private String businessId;
+	
+	public static class UserDBObjectPaths{
+
+		public static final String ROLES = "roles";
+		public static final String BUSINESSTYPE = "businessType";
+	}
 }
 
 

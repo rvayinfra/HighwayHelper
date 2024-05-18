@@ -1,11 +1,14 @@
 package com.startup.HighwayHelper.controller;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,10 +16,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
+import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.UserSignUpRequest;
+import com.startup.HighwayHelper.response.BusinessUserListResponse;
 import com.startup.HighwayHelper.response.UserSignUpResponse;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.Roles;
 
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -46,7 +52,7 @@ public class SuperUserController {
 			
 			//Update the password to encrypted the password
 			userSignUpRequest.setPassword(passwordEncoder.encode(userSignUpRequest.getPassword()));
-			userSignUpRequest.setRoles(Arrays.asList("ADMIN"));
+			userSignUpRequest.setRoles(Arrays.asList(Roles.ADMIN.name()));
 			
 			userDomainService.saveUser(userSignUpRequest);
 			
@@ -63,6 +69,22 @@ public class SuperUserController {
 			
 		}
 		return new UserSignUpResponse(HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_CODE, HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_MESSAGE);
+
+	}
+	
+	@GetMapping(path = "/getAdminList")
+	public BusinessUserListResponse getAdminList() throws HHDomainException {
+		List<UserDBObject> businessUsersList = new ArrayList<>();
+		try {
+			List<String> roles = Arrays.asList(Roles.ADMIN.name());
+			businessUsersList = userDomainService.findUserByRoles(roles);
+			businessUsersList.forEach(user -> user.setPassword(null));
+			return new BusinessUserListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessUsersList);
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while getting businessUserList with message " + e.getMessage());
+			return new BusinessUserListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessUsersList);
+		}
 
 	}
 	
