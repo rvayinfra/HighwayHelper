@@ -7,7 +7,7 @@ import lombok.Data;
 
 @Data
 @AllArgsConstructor
-@JsonRootName(value = "YathraSevakErrorResponse")
+@JsonRootName(value = "HighwayHelperErrorResponse")
 public class TTErrorResponse {
 	
 	String errorCode;
