@@ -101,8 +101,8 @@ public class HighwayHelperConstants {
 	public static List<String> FILES_REQUIRED_BY_BUSINESS = Arrays.asList("FoodLicenseCerficate", "GSTCerficate",
 			"TradeLicenseCertificate", "WaterLicenseCertificate", "PestControlCertificate");
 
-	public static final String HH_PASSWORD_REGEX_PATTERN = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&=])(?=\\S$).{8,}$";
-
+	
+	public static final String HH_PASSWORD_REGEX_PATTERN = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=])(?=\\S+$).{8,}$";
 
 	//Business Status
 	public static String APPROVED = "APPROVED";
