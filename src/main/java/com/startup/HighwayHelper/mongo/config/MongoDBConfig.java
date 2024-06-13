@@ -29,7 +29,7 @@ public class MongoDBConfig extends AbstractMongoClientConfiguration {
 
 	@Bean
 	public MongoClient mongoClient() {
-
+		System.out.print("mongo connection: "+connectionStr);
 		ConnectionString connStr = new ConnectionString(connectionStr);
 		MongoClientSettings settings = MongoClientSettings.builder().applyConnectionString(connStr).build();
 		return MongoClients.create(settings);

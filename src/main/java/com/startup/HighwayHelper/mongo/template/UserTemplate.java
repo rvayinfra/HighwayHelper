@@ -70,4 +70,35 @@ public class UserTemplate extends AbstractMongoTemplate {
 		return userList;
 	}
 
+	public UserDBObject findbyId(String userId) throws HHDomainException {
+		UserDBObject userDbObject = null;
+		try {
+			userDbObject = mongoOps().findById(userId,UserDBObject.class);
+			
+		} catch (Exception e) {
+
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+		
+		if(userDbObject == null) {
+			throw new HHDomainException(HighwayHelperConstants.USERNAME_NOT_FOUND_CODE , HighwayHelperConstants.USERNAME_NOT_FOUND_MESSAGE);
+		}
+		return userDbObject;
+	}
+
+	public List<UserDBObject> findUsersByIds(List<String> userIds) throws HHDomainException {
+		List<UserDBObject> userList=new ArrayList<>();
+		try {
+		Query query = new Query();
+		query.addCriteria(Criteria.where(UserDBObject.UserDBObjectPaths.ID).in(userIds));
+		userList = mongoOps().find(query, UserDBObject.class);
+	} catch (Exception e) {
+
+		throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+				HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+	}
+		return userList;
+	}
+
 }

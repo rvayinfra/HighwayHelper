@@ -71,7 +71,7 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 
 	}
 	
-	public List<BusinessDBObject> findbyCriteria(String name,String type,String pincode,String district,String state,String country,String region) throws HHDomainException {
+	public List<BusinessDBObject> findbyCriteria(String name,String type,String pincode,String district,String state,String country,String region) throws HHDomainException  {
 		List<BusinessDBObject> businessDBObjs = null;
 		try {
 

@@ -514,15 +514,17 @@ public class AdminController {
 
 			if (businessDBObjet == null) {
 				return new BusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, null,
-						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE,null);
 			}
+			List<UserDBObject> userList=userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
 			BusinessDTO businessDTO= businessDomainService.transformToBusinessDTO(businessDBObjet);
-			return new BusinessResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTO,HighwayHelperConstants.HH_HTTP_SUCCESS_MESSAGE);
+			userList.forEach(userDB -> userDB.setPassword(null));
+			return new BusinessResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTO,HighwayHelperConstants.HH_HTTP_SUCCESS_MESSAGE,userList);
 
 		}catch (HHDomainException e) {
 			log.error("Exception occured while fetching the business with id " + businessId + "with message "
 					+ e.getMessage());
-			return new BusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,null,HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+			return new BusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,null,HighwayHelperConstants.INTERNAL_ERROR_MESSAGE,null);
 		}
 	}
 	

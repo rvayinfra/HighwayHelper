@@ -38,7 +38,30 @@ public class UserDomainService {
 		}
 	}
 
+	public UserDBObject findUserById(String UserId) throws HHDomainException {
 
+		try {
+			return	userTemplate.findbyId(UserId);
+
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+	
+	public List<UserDBObject> findUsersByIds(List<String> userIds) throws HHDomainException {
+
+		try {
+			return	userTemplate.findUsersByIds(userIds);
+
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+	
 	public UserDBObject findByUserName(String userName) throws HHDomainException {
 
 		try {

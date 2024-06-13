@@ -41,6 +41,7 @@ public class UserDBObject {
 	public static class UserDBObjectPaths{
 
 		public static final String ROLES = "roles";
+		public static final String ID = "id";
 		public static final String BUSINESSTYPE = "businessType";
 	}
 }

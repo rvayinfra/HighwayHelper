@@ -53,9 +53,6 @@ public class UserSignUpRequest {
 	
 	private List<String> roles;
 	
-	
-	@NotBlank(message ="The businessType should not be null or empty")
-	@NotNull(message ="The businessType should not be null or empty")
 	private String businessType;
 	
 	private String region;
