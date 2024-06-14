@@ -78,6 +78,10 @@ public class HighwayHelperConstants {
 
 	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_CODE = "22"; 
 	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_MESSAGE = "Password Updated Successfully.";
+	
+	public static String HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_CODE = "23";
+	public static String HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE = "Business is ineligible for the second level approval. Kindly check the menu item details.";
+	
 
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";
@@ -107,8 +111,7 @@ public class HighwayHelperConstants {
 	//Business Status
 	public static String APPROVED = "APPROVED";
 	public static String PENDING = "PENDING";
-
-
+	public static String REJECTED = "REJECTED";
 
 
 }

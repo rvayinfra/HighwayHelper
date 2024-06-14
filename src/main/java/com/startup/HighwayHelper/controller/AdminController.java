@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
@@ -30,10 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
 import com.amazonaws.util.IOUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
@@ -52,8 +48,6 @@ import com.startup.HighwayHelper.response.ApprovalCheckResponse;
 import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.BusinessResponse;
 import com.startup.HighwayHelper.response.BusinessUserListResponse;
-import com.startup.HighwayHelper.response.MenuItemList;
-import com.startup.HighwayHelper.response.MenuListResonse;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.UploadCertificateListResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
@@ -63,7 +57,6 @@ import com.startup.HighwayHelper.utils.BusinessTypes;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
 import com.startup.HighwayHelper.utils.Roles;
-
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -78,7 +71,7 @@ public class AdminController {
 
 	@Autowired
 	BusinessDomainService businessDomainService;
-	
+
 	@Autowired
 	private UserDomainService userDomainService;
 
@@ -120,11 +113,11 @@ public class AdminController {
 				businessDBObjet.getId(), HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
 	}
-	
+
 	@PutMapping(path = "/updateBusiness", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public OnBoardBusinessResponse updateBusiness(@RequestBody @Valid OnBoardBusinessRequest onBoardBusinessRequest)
 			throws UserSignUpException, HHDomainException {
-		String businessId=onBoardBusinessRequest.getId();
+		String businessId = onBoardBusinessRequest.getId();
 		log.debug("Received a valid request for Business update with id: " + businessId);
 		BusinessDBObject businessDBObjet = null;
 		try {
@@ -132,19 +125,19 @@ public class AdminController {
 
 			String user = authentication.getName();
 
-			log.info("logged in User" + authentication.getName());
-			if(businessId==null) {
-				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
-						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			log.info("logged in User" + user);
+			if (businessId == null) {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 			}
 
 			businessDBObjet = businessDomainService.findBusinessbyId(businessId);
-			if(businessDBObjet==null) {
-				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
-						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			if (businessDBObjet == null) {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 			}
-			businessDomainService.updatefromBusinessRequest(businessDBObjet,onBoardBusinessRequest);
-			
+			businessDomainService.updatefromBusinessRequest(businessDBObjet, onBoardBusinessRequest);
+
 			log.debug("Restraunt updated successfully, id :" + businessId);
 
 		} catch (HHDomainException e) {
@@ -156,118 +149,118 @@ public class AdminController {
 				businessDBObjet.getId(), HighwayHelperConstants.HH_RESTRAUNT_UPDATE_SUCCESSFUL_MESSAGE);
 
 	}
-	
+
 	@PostMapping(path = "/addBusinessUser", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public UserSignUpResponse addBusinessUser(@RequestBody @Valid UserSignUpRequest userSignUpRequest) throws UserSignUpException, HHDomainException {
+	public UserSignUpResponse addBusinessUser(@RequestBody @Valid UserSignUpRequest userSignUpRequest)
+			throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a request for addBusinessUser Signup with name: " + userSignUpRequest.getUserName());
-		
+
 		try {
-			
-			//Update the password to encrypted the password
+
+			// Update the password to encrypted the password
 			userSignUpRequest.setPassword(passwordEncoder.encode(userSignUpRequest.getPassword()));
-			String reason=validateUserRequest(userSignUpRequest);
-			if(reason!=null) {
+			String reason = validateUserRequest(userSignUpRequest);
+			if (reason != null) {
 				throw new UserSignUpException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, reason);
 			}
-			boolean isRestaurant=userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name());
-			BusinessDBObject  businessDBObjet = businessDomainService.findBusinessbyId(userSignUpRequest.getBusinessId());
-			if(businessDBObjet==null) {
-				throw new UserSignUpException(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, 
+			boolean isRestaurant = userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name());
+			BusinessDBObject businessDBObjet = businessDomainService
+					.findBusinessbyId(userSignUpRequest.getBusinessId());
+			if (businessDBObjet == null) {
+				throw new UserSignUpException(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
 						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 			}
-			
-			UserDBObject userDBObject=userDomainService.saveUser(userSignUpRequest);
+
+			UserDBObject userDBObject = userDomainService.saveUser(userSignUpRequest);
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
 
 			String user = authentication.getName();
 
 			log.info("logged in User" + user);
-			if(isRestaurant) {
-				Optional.ofNullable(businessDBObjet.getBusinessUsers())
-                .orElseGet(() -> {
-                    List<String> newList = new ArrayList<>();
-                    businessDBObjet.setBusinessUsers(newList);
-                    return newList;
-                })
-                .add(userDBObject.getId());
+			if (isRestaurant) {
+				Optional.ofNullable(businessDBObjet.getBusinessUsers()).orElseGet(() -> {
+					List<String> newList = new ArrayList<>();
+					businessDBObjet.setBusinessUsers(newList);
+					return newList;
+				}).add(userDBObject.getId());
 				Map<String, Object> updateMap = new HashMap<>();
-				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS, Arrays.asList(userDBObject.getId()));
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS,
+						Arrays.asList(userDBObject.getId()));
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new Date());
 				// Saving the new collection to DB
 
-			 businessDomainService.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
-				
+				businessDomainService.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
+
 			}
-			
+
 			log.debug("Business User saved successfully, User :" + userSignUpRequest);
-			
-			
-			
+
 		} catch (HHDomainException e) {
 
-			if(e.getCode().equals(HighwayHelperConstants.USERNAME_ALREADY_EXISTS_CODE)) {
+			if (e.getCode().equals(HighwayHelperConstants.USERNAME_ALREADY_EXISTS_CODE)) {
 				throw new UserSignUpException(e.getCode(), e.getMessage());
-			}
-			else {
+			} else {
 				throw new HHDomainException(e.getCode(), e.getMessage());
 			}
-			
+
 		}
-		return new UserSignUpResponse(HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_CODE, HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_MESSAGE);
+		return new UserSignUpResponse(HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_CODE,
+				HighwayHelperConstants.HH_USER_SIGNUP_SUCCESSFUL_MESSAGE);
 
 	}
-	private String validateUserRequest(@Valid UserSignUpRequest userSignUpRequest) {
-		List<String> roleList=getRoles();
 
-		if(!userSignUpRequest.getRoles().isEmpty() && !userSignUpRequest.getRoles().stream().allMatch(roleList::contains)) {
+	private String validateUserRequest(@Valid UserSignUpRequest userSignUpRequest) {
+		List<String> roleList = getRoles();
+
+		if (!userSignUpRequest.getRoles().isEmpty()
+				&& !userSignUpRequest.getRoles().stream().allMatch(roleList::contains)) {
 			return "Invalid Roles";
+		}
+		if (userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name())) {
+			if (userSignUpRequest.getBusinessId() == null) {
+				return "RestaurantId Not Provided";
 			}
-			if(userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name())) {
-				if(userSignUpRequest.getBusinessId()==null) {
-					return "RestaurantId Not Provided";
-				}				
-			}		
-			
-			return null;
+		}
+
+		return null;
 	}
 
 	@PostMapping(path = "/approvalCheck/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public ApprovalCheckResponse getApprovalData(@PathVariable String businessId,
 			@RequestBody @Valid ApprovalRequest approvalRequest) throws UserSignUpException, HHDomainException {
 
-		log.debug("Received a valid request to updateMenuItem for business: " + businessId );
+		log.debug("Received a valid request to updateMenuItem for business: " + businessId);
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
 
 			String user = authentication.getName();
 
 			log.info("logged in User" + user);
-			if(businessId==null) {
-				return new ApprovalCheckResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
-						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			if (businessId == null) {
+				return new ApprovalCheckResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 			}
 
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
 
-			if (businessDBObjet == null || approvalRequest==null || approvalRequest.getApprovalData().isEmpty() ) {
+			if (businessDBObjet == null || approvalRequest == null || approvalRequest.getApprovalData().isEmpty()) {
 				return new ApprovalCheckResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
-			} 
-			businessDomainService.updateApprovalData(approvalRequest.getApprovalData(),businessDBObjet);
-		}catch (HHDomainException e) {
+			}
+			businessDomainService.updateApprovalData(approvalRequest.getApprovalData(), businessDBObjet);
+		} catch (HHDomainException e) {
 			log.error("Exception occured while getting MenuItemList for business: " + businessId + "with message "
 					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 		return new ApprovalCheckResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId,
 				HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVALCHECK_RESPONSE_MESSAGE);
- }
-	
-	
+	}
+
 	@PostMapping(path = "/approveBusinessOnboard/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public OnBoardBusinessResponse approveBusinessOnboard(@PathVariable String businessId) throws HHDomainException{
-		
+	public OnBoardBusinessResponse approveBusinessOnboard(@PathVariable String businessId) throws HHDomainException {
+
 		log.debug("Received a valid request for approve Business onboard for id : " + businessId);
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -276,41 +269,48 @@ public class AdminController {
 
 			log.info("logged in User" + authentication.getName());
 
-			Map<String, Object> updateMap = new HashMap<>();
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, "APPROVED");
-			UserInfo userinfo = new UserInfo();
-			userinfo.setEmailId(user);
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDBY, userinfo);
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
-			// Saving the new collection to DB
+			// Check whether the business is eligible to be approve
+			if (isBusinessEligibleForSecondLevelApproval(businessId)) {
 
-			UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
-			
-			if(result.getMatchedCount()==0) {
-				
-				//Invalid Business id
-				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
-						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+				Map<String, Object> updateMap = new HashMap<>();
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, HighwayHelperConstants.APPROVED);
+				UserInfo userinfo = new UserInfo();
+				userinfo.setEmailId(user);
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDBY, userinfo);
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
+				// Saving the new collection to DB
+
+				UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
+
+				if (result.getMatchedCount() == 0) {
+
+					// Invalid Business id
+					return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+							HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+				} else if (result.getModifiedCount() == 1) {
+					log.debug("Restraunt approved successfully, Id :" + businessId);
+					return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_CODE,
+							businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE);
+				} else {
+					return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessId,
+							HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+				}
+			} else {
+				return new OnBoardBusinessResponse(
+						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_CODE, businessId,
+						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE);
 			}
-			else if(result.getModifiedCount() == 1) {
-				log.debug("Restraunt approved successfully, Id :" + businessId);
-				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_CODE,
-						businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE);
-			}
-			else {
-				return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,
-						businessId, HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
-			}
+
 		} catch (HHDomainException e) {
-			log.error("Exception occured while approving onBoardBusiness for " + businessId
-					+ "with message " + e.getMessage());
+			log.error("Exception occured while approving onBoardBusiness for " + businessId + "with message "
+					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
-	
+
 	@PostMapping(path = "/rejectBusinessOnboard/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public OnBoardBusinessResponse rejectBusinessOnboard(@PathVariable String businessId) throws HHDomainException{
-		
+	public OnBoardBusinessResponse rejectBusinessOnboard(@PathVariable String businessId) throws HHDomainException {
+
 		log.debug("Received a valid request for reject Business onboard for id : " + businessId);
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -328,39 +328,37 @@ public class AdminController {
 			// Saving the new collection to DB
 
 			UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
-			
-			if(result.getMatchedCount()==0) {
-				
-				//Invalid Business id
-				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
-						businessId, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
-			}
-			else if(result.getModifiedCount() == 1) {
+
+			if (result.getMatchedCount() == 0) {
+
+				// Invalid Business id
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			} else if (result.getModifiedCount() == 1) {
 				log.debug("Restraunt rejected successfully, Id :" + businessId);
 				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_REJECTED_CODE,
 						businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_REJECTED_MESSAGE);
-			}
-			else {
-				return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,
-						businessId, HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+			} else {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessId,
+						HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
 			}
 		} catch (HHDomainException e) {
-			log.error("Exception occured while approving onBoardBusiness for " + businessId
-					+ "with message " + e.getMessage());
+			log.error("Exception occured while approving onBoardBusiness for " + businessId + "with message "
+					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
 
-	@PostMapping(path= "/uploadCertificates/{id}" , produces = MediaType.APPLICATION_JSON_VALUE)
-	public UploadCertificateListResponse uploadPDFs(@PathVariable String id, @RequestParam Map<String, MultipartFile> fileMap)
-			throws IOException, HHDomainException {
+	@PostMapping(path = "/uploadCertificates/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public UploadCertificateListResponse uploadPDFs(@PathVariable String id,
+			@RequestParam Map<String, MultipartFile> fileMap) throws IOException, HHDomainException {
 		List<UploadCertificateResponse> response = new ArrayList<>();
 		try {
-			
+
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
 
 			if (businessDBObjet == null) {
-				return new UploadCertificateListResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,null);
+				return new UploadCertificateListResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, null);
 			}
 
 			List<Certificate> dbCertificateList = businessDBObjet.getCertificates() == null ? new ArrayList<>()
@@ -381,11 +379,13 @@ public class AdminController {
 					try {
 						awsS3Utils.uploadToS3Bucket(filePath.concat(matchedCertifcate.getFileName()),
 								entry.getValue().getInputStream());
-						response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
+						response.add(new UploadCertificateResponse(entry.getKey(),
+								HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
 					} catch (IOException e) {
 						log.error("Exception occured in reading the input stream from the file attached : " + e);
-						response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
-						return; //only skips this interation
+						response.add(new UploadCertificateResponse(entry.getKey(),
+								HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+						return; // only skips this interation
 					}
 
 					// No db update is needed as same file is updated
@@ -397,11 +397,13 @@ public class AdminController {
 						inputStream = entry.getValue().getInputStream();
 					} catch (IOException e) {
 						log.error("Exception occured in reading the input stream from the file attached : " + e);
-						response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
-						return; //only skips this interation
+						response.add(new UploadCertificateResponse(entry.getKey(),
+								HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+						return; // only skips this interation
 					}
 					awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
-					response.add(new UploadCertificateResponse(entry.getKey(), HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
+					response.add(new UploadCertificateResponse(entry.getKey(),
+							HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
 					Certificate certificate = getCertificate(entry.getKey(), fileName);
 					dbCertificateList.add(certificate);
 
@@ -417,9 +419,9 @@ public class AdminController {
 			log.error("Exception occured while uploadDocument for id " + id + "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-//	    ObjectMapper mapper = new ObjectMapper();
-//	    mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
-		return new UploadCertificateListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,response);
+		// ObjectMapper mapper = new ObjectMapper();
+		// mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+		return new UploadCertificateListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, response);
 
 	}
 
@@ -461,28 +463,43 @@ public class AdminController {
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
-	
+
 	@GetMapping(path = "/getBusinessList")
-	public BusinessListResponse getBusinessListByTypeandRegion(@RequestParam(name = "type", defaultValue = "RESTRAUNT") String type,
+	public BusinessListResponse getBusinessListByTypeandRegion(
+			@RequestParam(name = "type", defaultValue = "RESTRAUNT") String type,
 			@RequestParam(name = "region") String region) throws HHDomainException {
 		List<BusinessDTO> businessDTOList = new ArrayList<>();
 		try {
-			 businessDTOList = businessDomainService.findBusinessbyTypeAndRegion(type, region);
-			 
-			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTOList);
+			businessDTOList = businessDomainService.findBusinessbyTypeAndRegion(type, region);
+
+			// Populate the eligibility for 2nd level approval if the approved status is not
+			// approved.
+			businessDTOList.forEach(business -> {
+				if (!(business.getApprovalStatus() != null
+						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
+								|| business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
+
+					// Check the eligibility for 2nd level approval
+					if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
+						business.setEligibleForSecondLevelApproval(Boolean.TRUE);
+					}
+				}
+			});
+
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while getting businessList for region " + region + "with message "
 					+ e.getMessage());
-			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,businessDTOList);
+			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessDTOList);
 		}
-		
+
 	}
-	
+
 	@GetMapping(path = "/getBusinessListbyFields")
-	public BusinessListResponse getListOfBusiness(@RequestParam(name = "name", required = false) String name , 
-			@RequestParam(name = "type" , defaultValue = "RESTRAUNT") String type,
-			@RequestParam(name = "pincode" , required = false) String pincode,
+	public BusinessListResponse getListOfBusiness(@RequestParam(name = "name", required = false) String name,
+			@RequestParam(name = "type", defaultValue = "RESTRAUNT") String type,
+			@RequestParam(name = "pincode", required = false) String pincode,
 			@RequestParam(name = "district", required = false) String district,
 			@RequestParam(name = "state", required = false) String state,
 			@RequestParam(name = "country", required = false) String country,
@@ -490,17 +507,34 @@ public class AdminController {
 		List<BusinessDTO> businessDTOList = new ArrayList<>();
 		try {
 
-			businessDTOList= businessDomainService.findBusinessbyCrtieria(name,type,pincode,district,state,country,region);
-			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTOList);
+			businessDTOList = businessDomainService.findBusinessbyCrtieria(name, type, pincode, district, state,
+					country, region);
+
+			// Populate the eligibility for 2nd level approval if the approved status is not
+			// approved.
+			businessDTOList.forEach(business -> {
+				if (!(business.getApprovalStatus() != null
+						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
+								|| business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
+
+					// Check the eligibility for 2nd level approval
+					if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
+						business.setEligibleForSecondLevelApproval(Boolean.TRUE);
+					}
+				}
+			});
+
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
 		} catch (HHDomainException e) {
 			log.error("Exception occured while fetching the business with names " + name + "with message "
 					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
-	
+
 	@GetMapping(path = "/getBusiness/{businessId}")
-	public BusinessResponse getBusinessDTO(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
+	public BusinessResponse getBusinessDTO(@PathVariable String businessId)
+			throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a valid request to get getBusinessDTO for business: " + businessId);
 		try {
@@ -508,81 +542,80 @@ public class AdminController {
 
 			String user = authentication.getName();
 
-			log.info("logged in User" + authentication.getName());
+			log.info("logged in User" + user);
 
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
 
 			if (businessDBObjet == null) {
 				return new BusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, null,
-						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE,null);
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE, null);
 			}
-			List<UserDBObject> userList=userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
-			BusinessDTO businessDTO= businessDomainService.transformToBusinessDTO(businessDBObjet);
+			List<UserDBObject> userList = userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
+			BusinessDTO businessDTO = businessDomainService.transformToBusinessDTO(businessDBObjet);
 			userList.forEach(userDB -> userDB.setPassword(null));
-			return new BusinessResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessDTO,HighwayHelperConstants.HH_HTTP_SUCCESS_MESSAGE,userList);
+			return new BusinessResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTO,
+					HighwayHelperConstants.HH_HTTP_SUCCESS_MESSAGE, userList);
 
-		}catch (HHDomainException e) {
+		} catch (HHDomainException e) {
 			log.error("Exception occured while fetching the business with id " + businessId + "with message "
 					+ e.getMessage());
-			return new BusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,null,HighwayHelperConstants.INTERNAL_ERROR_MESSAGE,null);
+			return new BusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, null,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE, null);
 		}
 	}
-	
+
 	@GetMapping(path = "/getBusinessUsersList")
 	public BusinessUserListResponse getBusinessUsersList() throws HHDomainException {
 		List<UserDBObject> businessUsersList = new ArrayList<>();
 		try {
-			List<String> roles=Arrays.asList(Roles.RESTAURANT_MANAGER.name(),Roles.RESTAURANT_OWNER.name());
+			List<String> roles = Arrays.asList(Roles.RESTAURANT_MANAGER.name(), Roles.RESTAURANT_OWNER.name());
 			businessUsersList = userDomainService.findUserByRoles(roles);
-			businessUsersList.forEach(user->user.setPassword(null));
-			return new BusinessUserListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE,businessUsersList);
+			businessUsersList.forEach(user -> user.setPassword(null));
+			return new BusinessUserListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessUsersList);
 
 		} catch (HHDomainException e) {
-			log.error("Exception occured while getting businessUserList with message "
-					+ e.getMessage());
-			return new BusinessUserListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE,businessUsersList);
+			log.error("Exception occured while getting businessUserList with message " + e.getMessage());
+			return new BusinessUserListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessUsersList);
 		}
-		
+
 	}
 
-
-	
-	@GetMapping(path="/masterDataSync", produces = MediaType.APPLICATION_JSON_VALUE)
-    public String getConstants() throws HHDomainException {
-	 JSONObject respObject=new JSONObject();
-	 var authentication = SecurityContextHolder.getContext().getAuthentication();
-	 String userName = authentication.getName();
-	 log.info("logged in User" + authentication.getName()+ "with authorities"+authentication.getAuthorities());
-	 List<String> scopesList = authentication.getAuthorities().stream().map((authority) -> authority.getAuthority())
-			 .collect(Collectors.toList());
-	 List<String> roles = getRoles();
-	 if(scopesList.contains("SCOPE_ADMIN")) {
-		 roles.removeIf(i->i.equals("SUPERUSER"));
-	 }
-	 if(scopesList.contains("SCOPE_RESTAURANT_MANAGER") || scopesList.contains("SCOPE_RESTAURANT_OWNER")) {
-		 roles.removeIf(i->i.equals("SUPERUSER")||i.equals("ADMIN"));
-		 try {
+	@GetMapping(path = "/masterDataSync", produces = MediaType.APPLICATION_JSON_VALUE)
+	public String getConstants() throws HHDomainException {
+		JSONObject respObject = new JSONObject();
+		var authentication = SecurityContextHolder.getContext().getAuthentication();
+		String userName = authentication.getName();
+		log.info("logged in User" + authentication.getName() + "with authorities" + authentication.getAuthorities());
+		List<String> scopesList = authentication.getAuthorities().stream().map((authority) -> authority.getAuthority())
+				.collect(Collectors.toList());
+		List<String> roles = getRoles();
+		if (scopesList.contains("SCOPE_ADMIN")) {
+			roles.removeIf(i -> i.equals("SUPERUSER"));
+		}
+		if (scopesList.contains("SCOPE_RESTAURANT_MANAGER") || scopesList.contains("SCOPE_RESTAURANT_OWNER")) {
+			roles.removeIf(i -> i.equals("SUPERUSER") || i.equals("ADMIN"));
+			try {
 				UserDBObject user = userDomainService.findByUserName(userName);
 
-				BusinessDTO businessDTO =	businessDomainService.findBusinessbyBusinessUser(user.getId());
+				BusinessDTO businessDTO = businessDomainService.findBusinessbyBusinessUser(user.getId());
 				respObject.put("businessId", businessDTO.getId());
-		 } catch (HHDomainException e) {
-			log.error("Exception occured while fetching the business for user " + userName + "with message "
-					+ e.getMessage());
-			throw new HHDomainException(e.getCode(), e.getMessage());
+			} catch (HHDomainException e) {
+				log.error("Exception occured while fetching the business for user " + userName + "with message "
+						+ e.getMessage());
+				throw new HHDomainException(e.getCode(), e.getMessage());
+			}
 		}
-	 }
-	 
-	 respObject.put("MENU_TYPES", MasterDataConstants.getMenuTypes());
-	 respObject.put("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness());
-	 respObject.put("ApprovalItemMap", MasterDataConstants.getApprovalitemmap());
-	 List<String> regionList= getRegions();
-	 respObject.put("regions", regionList);
-	 respObject.put("SCOPES", scopesList);
-	 respObject.put("ROLES", roles);
-     return respObject.toString();
-    }
-	
+
+		respObject.put("MENU_TYPES", MasterDataConstants.getMenuTypes());
+		respObject.put("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness());
+		respObject.put("ApprovalItemMap", MasterDataConstants.getApprovalitemmap());
+		List<String> regionList = getRegions();
+		respObject.put("regions", regionList);
+		respObject.put("SCOPES", scopesList);
+		respObject.put("ROLES", roles);
+		return respObject.toString();
+	}
+
 	// File is expected to be {CertificateType}_{CertificateNumber}
 	private Certificate getCertificate(String key, String fileName) {
 		Certificate certificate = new Certificate();
@@ -602,40 +635,72 @@ public class AdminController {
 		// Getting type from the file
 		String type = fileName.split("_")[0];
 		String certId = fileName.split("_")[1];
-		Certificate removable=null;
+		Certificate removable = null;
 		for (Certificate certificate : list) {
-			if(certificate.getType().equals(type)&& certificate.getNumber().equals(certId) ) {
+			if (certificate.getType().equals(type) && certificate.getNumber().equals(certId)) {
 				return certificate;
-			}else if(certificate.getType().equals(type)) {
-				removable=certificate;
+			} else if (certificate.getType().equals(type)) {
+				removable = certificate;
 			}
 		}
-		if(removable!=null) {
+		if (removable != null) {
 			list.remove(removable);
 		}
-			return null;		
+		return null;
 	}
-	
+
 	private Certificate getCertificateObjectforDownload(String fileName, List<Certificate> list) {
 		for (Certificate certificate : list) {
-			if(certificate.getFileName().equals(fileName))	
-					return certificate;
+			if (certificate.getFileName().equals(fileName))
+				return certificate;
 		}
-			return null;		
+		return null;
 	}
-	
-	private List<String> getRegions(){
-		List<String> regionsList=new ArrayList<>();
+
+	private List<String> getRegions() {
+		List<String> regionsList = new ArrayList<>();
 		regionsList.add("Karnataka");
 		regionsList.add("KA");
 		regionsList.add("Telangana");
 		regionsList.add("AndhraPradesh");
 		return regionsList;
 	}
-	
-	private List<String> getRoles(){
-		 return	Arrays.stream(Roles.values()).map(e->e.name())
-					.collect(Collectors.toList());
+
+	private List<String> getRoles() {
+		return Arrays.stream(Roles.values()).map(e -> e.name()).collect(Collectors.toList());
 	}
 
+	private Boolean isBusinessEligibleForSecondLevelApproval(String businessId) {
+
+		Boolean isEligible = Boolean.TRUE;
+
+		BusinessDBObject business;
+		try {
+			business = businessDomainService.findBusinessbyId(businessId);
+		} catch (HHDomainException e) {
+
+			// Return false as the business does not exist in the database
+			return Boolean.FALSE;
+		}
+
+		// Checks
+		if (business.getMenuItems() == null || business.getMenuItems().isEmpty()) {
+
+			isEligible = Boolean.FALSE;
+		} else {
+
+			for (MenuItem menu : business.getMenuItems()) {
+
+				if (menu.getItemType() == null || menu.getPrice() == 0.0 || menu.getQuantity() == null
+						|| menu.getDescription() == null) {
+
+					isEligible = Boolean.FALSE;
+					break;
+
+				}
+			}
+		}
+
+		return isEligible;
+	}
 }

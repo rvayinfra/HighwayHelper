@@ -31,6 +31,8 @@ public class BusinessDTO {
 	
 	private String approvalStatus;
 	
+	private Boolean eligibleForSecondLevelApproval;
+	
 	private List<Certificate> certificates;
 	
     private Map<String, Object> approvalData;
