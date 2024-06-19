@@ -54,6 +54,9 @@ public class HighwayHelperConstants {
 
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_CODE = "14";
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE = "Business onboard successfull. Kindly proceed with services inclusion.";
+	
+	public static String HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_CODE = "24";
+	public static String HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_MESSAGE = "Business Level check Completed.It is ready to display";
 
 	public static String HH_INVALID_BUSINESS_ID_CODE = "15";
 	public static String HH_INVALID_BUSINESS_MESSAGE = "Business id supplied is invalid. Kindly insert a valid id.";
@@ -78,6 +81,9 @@ public class HighwayHelperConstants {
 
 	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_CODE = "22"; 
 	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_MESSAGE = "Password Updated Successfully.";
+	
+	public static String HH_BUSINESS_INELIGBLE_FOR_APPROVAL_CODE = "26";
+	public static String HH_BUSINESS_INELIGBLE_FOR_APPROVAL_MESSAGE = "Business is ineligible for the approval. Kindly reach Adminstration office.";
 	
 	public static String HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_CODE = "23";
 	public static String HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE = "Business is ineligible for the second level approval. Kindly check the menu item details.";

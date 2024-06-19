@@ -39,6 +39,12 @@ public class BusinessDBObject {
 	
 	private UserInfo approvedby;
 	
+	private Date secondLevelApprovedDate;
+	
+	private String secondLevelApprovalStatus;
+	
+	private UserInfo secondLevelApprovedby;
+	
 	private UserInfo createdByUser;
 	
 	private UserInfo modifiedByUser;
@@ -70,6 +76,9 @@ public class BusinessDBObject {
 		public static final String APPROVALSTATUS = "approvalStatus";
 		public static final String APPROVEDBY = "approvedby";
 		public static final String APPROVEDDATE = "approvedDate";
+		public static final String SECONDLEVELAPPROVALSTATUS = "secondLevelApprovalStatus";
+		public static final String SECONDLEVELAPPROVEDBY = "secondLevelApprovedby";
+		public static final String SECONDLEVELAPPROVEDDATE = "secondLevelApprovedDate";
 		public static final String APPROVALDATA = "approvalData";
 		public static final String BUSINESSUSERS = "businessUsers";
 	}

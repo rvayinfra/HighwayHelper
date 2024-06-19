@@ -15,6 +15,7 @@ public class MasterDataConstants {
             "TradeLicenseCertificate", "WaterLicenseCertificate", "PestControlCertificate");
 
     public static final Map<String, List<String>> ApprovalItemMap = new HashMap<>();
+    public static final Map<String, List<String>> SecondLevelItemMap = new HashMap<>();
 
     static {
         ApprovalItemMap.put("feedbackPoints", Arrays.asList("Excellent", "VeryGood", "Good", "Average", "Poor"));
@@ -23,6 +24,11 @@ public class MasterDataConstants {
         ApprovalItemMap.put("kitchenHygiene", Arrays.asList("VegetableCleanliness", "UtensilsCleanliness"));
         ApprovalItemMap.put("feedbackItemsList", Arrays.asList("restRoomCapacity", "restaurantCleanliness", "ambiance"));
         ApprovalItemMap.put("checkList", Arrays.asList("AC", "PurifiedWater"));
+    }
+    
+    static {
+    	SecondLevelItemMap.put("checkList", Arrays.asList("Category Checked", "Spellings Checked", "Items Images Relevance Checked", "Image Quality Checked"));
+    	SecondLevelItemMap.put("mandatoryList", Arrays.asList("Item Name", "Price", "Quantity", "Description of the Item (Ingredients)"));      
     }
 
 	public static List<String> getMenuTypes() {
@@ -35,6 +41,10 @@ public class MasterDataConstants {
 
 	public static Map<String, List<String>> getApprovalitemmap() {
 		return ApprovalItemMap;
+	}
+	
+	public static Map<String, List<String>> getSecondLevelItemMap() {
+		return SecondLevelItemMap;
 	}
 
 	

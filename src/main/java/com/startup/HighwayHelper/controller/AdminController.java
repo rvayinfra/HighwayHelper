@@ -9,6 +9,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -21,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -270,7 +272,7 @@ public class AdminController {
 			log.info("logged in User" + authentication.getName());
 
 			// Check whether the business is eligible to be approve
-			if (isBusinessEligibleForSecondLevelApproval(businessId)) {
+			if (isBusinessEligibleForApproval(businessId)) {
 
 				Map<String, Object> updateMap = new HashMap<>();
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, HighwayHelperConstants.APPROVED);
@@ -297,8 +299,8 @@ public class AdminController {
 				}
 			} else {
 				return new OnBoardBusinessResponse(
-						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_CODE, businessId,
-						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE);
+						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_CODE, businessId,
+						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_MESSAGE);
 			}
 
 		} catch (HHDomainException e) {
@@ -348,6 +350,57 @@ public class AdminController {
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
+	
+	@PostMapping(path = "/secondLevelCheck/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse secondLevelCheck(@PathVariable String businessId) throws HHDomainException {
+
+		log.debug("Received a valid request for approve Business onboard for id : " + businessId);
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + authentication.getName());
+
+			// Check whether the business is eligible to be approve
+			if (isBusinessEligibleForSecondLevelApproval(businessId)) {
+
+				Map<String, Object> updateMap = new HashMap<>();
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVALSTATUS, HighwayHelperConstants.APPROVED);
+				UserInfo userinfo = new UserInfo();
+				userinfo.setEmailId(user);
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVEDBY, userinfo);
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVEDDATE, new Date());
+				// Saving the new collection to DB
+
+				UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
+
+				if (result.getMatchedCount() == 0) {
+
+					// Invalid Business id
+					return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+							HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+				} else if (result.getModifiedCount() == 1) {
+					log.debug("Restraunt SecondLevel check completed successfully, Id :" + businessId);
+					return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_CODE,
+							businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_MESSAGE);
+				} else {
+					return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessId,
+							HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+				}
+			} else {
+				return new OnBoardBusinessResponse(
+						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_CODE, businessId,
+						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE);
+			}
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while approving onBoardBusiness for " + businessId + "with message "
+					+ e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+	}
+
 
 	@PostMapping(path = "/uploadCertificates/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public UploadCertificateListResponse uploadPDFs(@PathVariable String id,
@@ -518,7 +571,7 @@ public class AdminController {
 								|| business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
 
 					// Check the eligibility for 2nd level approval
-					if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
+					if (isBusinessEligibleForApproval(business.getId())) {
 						business.setEligibleForSecondLevelApproval(Boolean.TRUE);
 					}
 				}
@@ -550,9 +603,12 @@ public class AdminController {
 				return new BusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, null,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE, null);
 			}
-			List<UserDBObject> userList = userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
 			BusinessDTO businessDTO = businessDomainService.transformToBusinessDTO(businessDBObjet);
+			List<UserDBObject> userList = new ArrayList<>();
+			if(!CollectionUtils.isEmpty(businessDBObjet .getBusinessUsers())) {
+			userList = userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
 			userList.forEach(userDB -> userDB.setPassword(null));
+			}
 			return new BusinessResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTO,
 					HighwayHelperConstants.HH_HTTP_SUCCESS_MESSAGE, userList);
 
@@ -609,6 +665,7 @@ public class AdminController {
 		respObject.put("MENU_TYPES", MasterDataConstants.getMenuTypes());
 		respObject.put("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness());
 		respObject.put("ApprovalItemMap", MasterDataConstants.getApprovalitemmap());
+		respObject.put("SecondLevelCheckItemMap", MasterDataConstants.getSecondLevelItemMap());
 		List<String> regionList = getRegions();
 		respObject.put("regions", regionList);
 		respObject.put("SCOPES", scopesList);
@@ -669,7 +726,45 @@ public class AdminController {
 	private List<String> getRoles() {
 		return Arrays.stream(Roles.values()).map(e -> e.name()).collect(Collectors.toList());
 	}
+	
+	private Boolean isBusinessEligibleForApproval(String businessId) {
 
+		Boolean isEligible = Boolean.TRUE;
+
+		BusinessDBObject business;
+		try {
+			business = businessDomainService.findBusinessbyId(businessId);
+		} catch (HHDomainException e) {
+
+			// Return false as the business does not exist in the database
+			return Boolean.FALSE;
+		}
+
+		// Checks
+		if (business.getApprovalData() == null ) {
+
+			isEligible = Boolean.FALSE;
+		} else {
+
+			for (Entry<String, Object> approvalData : business.getApprovalData().entrySet()) {
+
+				if (!(approvalData.getKey().equalsIgnoreCase("kitchenHygiene")&& approvalData.getValue().equals("YES"))) {
+
+					isEligible = Boolean.FALSE;
+					break;
+
+				}
+				if (approvalData.getKey().equalsIgnoreCase("restaurantCleanliness")&& (approvalData.getValue().equals("Average")||approvalData.getValue().equals("Poor"))) {
+
+					isEligible = Boolean.FALSE;
+					break;
+
+				}
+			}
+		}
+
+		return isEligible;
+	}
 	private Boolean isBusinessEligibleForSecondLevelApproval(String businessId) {
 
 		Boolean isEligible = Boolean.TRUE;
