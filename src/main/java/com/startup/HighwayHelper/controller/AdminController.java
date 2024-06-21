@@ -741,25 +741,16 @@ public class AdminController {
 		}
 
 		// Checks
-		if (business.getApprovalData() == null ) {
+		if (CollectionUtils.isEmpty(business.getApprovalData()) ) {
 
 			isEligible = Boolean.FALSE;
 		} else {
-
-			for (Entry<String, Object> approvalData : business.getApprovalData().entrySet()) {
-
-				if (!(approvalData.getKey().equalsIgnoreCase("kitchenHygiene")&& approvalData.getValue().equals("YES"))) {
-
-					isEligible = Boolean.FALSE;
-					break;
-
-				}
-				if (approvalData.getKey().equalsIgnoreCase("restaurantCleanliness")&& (approvalData.getValue().equals("Average")||approvalData.getValue().equals("Poor"))) {
-
-					isEligible = Boolean.FALSE;
-					break;
-
-				}
+			Map<String, Object> approvalData=business.getApprovalData();
+			if(!approvalData.get("kitchenHygiene").equals("YES")) {
+				isEligible = Boolean.FALSE;
+			}
+			if(approvalData.get("restaurantCleanliness").equals("Average")||approvalData.get("restaurantCleanliness").equals("Poor")) {
+				isEligible = Boolean.FALSE;
 			}
 		}
 

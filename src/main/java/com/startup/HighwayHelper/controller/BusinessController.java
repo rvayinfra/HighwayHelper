@@ -172,8 +172,9 @@ public class BusinessController {
 			}
 
 			menuItems = businessDBObjet.getMenuItems();
-			Map<String, List<MenuItem>> categorygroup=menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ));
 			List<Category> categoryList=new ArrayList<>();
+			if(!CollectionUtils.isEmpty(menuItems)) {
+			Map<String, List<MenuItem>> categorygroup=menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ));
 			for (var entry : categorygroup.entrySet()) {
 				Category category=new Category();
 				category.setName(entry.getKey());
@@ -187,6 +188,7 @@ public class BusinessController {
 				}
 				category.setSubcategories(subcategoryList);
 				categoryList.add(category);
+			}
 			}
 			
 			menuItemList.setCategories(categoryList);
