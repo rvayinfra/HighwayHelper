@@ -238,6 +238,12 @@ public class BusinessController {
 									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
 							return; // only skips this interation
 						}
+						if(dbimagesList.stream().anyMatch(image->image.getId().equalsIgnoreCase(fileName))){
+							log.error("Exception due to duplicate file upload ");
+							response.add(new UploadCertificateResponse(entry.getKey(),
+									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+							return;
+						}
 						awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
 						Document document = getDocument(entry.getKey(), fileName);
 						response.add(new UploadCertificateResponse(entry.getKey(),

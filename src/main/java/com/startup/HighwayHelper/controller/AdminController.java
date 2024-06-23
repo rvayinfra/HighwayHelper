@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -550,12 +551,16 @@ public class AdminController {
             if (menuItem == null) {
                 return ResponseEntity.ok("MenuItem not found");
             }
-
+            
+            if (CollectionUtils.isEmpty(menuItem.getImages())) {
+                return ResponseEntity.ok("MenuItem Images not found");
+            }
+            Set<Document> imageSet=menuItem.getImages().stream().collect(Collectors.toSet());
             String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id, menuItem.getId());
 
             ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
             try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
-                for (Document image : menuItem.getImages()) {
+                for (Document image : imageSet) {
                     ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
                     if(is!=null) {
                     ZipEntry zipEntry = new ZipEntry(image.getId());
@@ -765,6 +770,12 @@ public class AdminController {
 									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
 							return; // only skips this interation
 						}
+						if(dbimagesList.stream().anyMatch(image->image.getId().equalsIgnoreCase(fileName))){
+							log.error("Exception due to duplicate file upload ");
+							response.add(new UploadCertificateResponse(entry.getKey(),
+									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+							return;
+						}
 						awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
 						Document document = getDocument(entry.getKey(), fileName);
 						response.add(new UploadCertificateResponse(entry.getKey(),
@@ -807,7 +818,9 @@ public class AdminController {
             ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
             try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
             	if(!CollectionUtils.isEmpty(businessDBObjet.getImages())){
-                for (Document image : businessDBObjet.getImages()) {
+                    Set<Document> imageSet=businessDBObjet.getImages().stream().collect(Collectors.toSet());
+
+                for (Document image : imageSet) {
                     ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
                     if(is!=null) {
                     ZipEntry zipEntry = new ZipEntry(image.getId());
