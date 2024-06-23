@@ -158,6 +158,7 @@ public class BusinessDomainService {
 		businessDTO.setApprovalStatus(businessDBObject.getApprovalStatus());
 		businessDTO.setCertificates(businessDBObject.getCertificates());
 		businessDTO.setApprovalData(businessDBObject.getApprovalData());
+		businessDTO.setImages(businessDBObject.getImages());
 		return businessDTO;
 
 	}

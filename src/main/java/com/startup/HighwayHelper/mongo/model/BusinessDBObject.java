@@ -5,11 +5,10 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.Data;
 
 @Data
-@Document(collection = "Business")
+@org.springframework.data.mongodb.core.mapping.Document(collection = "Business")
 public class BusinessDBObject {
 
 	@Id
@@ -57,6 +56,8 @@ public class BusinessDBObject {
 	
 	private List<String> businessUsers;
 	
+	private List<Document> images;
+	
 	public static class BusinessDBObjectPaths{
 
 		public static final String NAME = "name";
@@ -81,6 +82,7 @@ public class BusinessDBObject {
 		public static final String SECONDLEVELAPPROVEDDATE = "secondLevelApprovedDate";
 		public static final String APPROVALDATA = "approvalData";
 		public static final String BUSINESSUSERS = "businessUsers";
+		public static final String IMAGES="images";
 	}
 	
 }

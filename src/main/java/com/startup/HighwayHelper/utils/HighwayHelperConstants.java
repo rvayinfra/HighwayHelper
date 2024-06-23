@@ -105,7 +105,7 @@ public class HighwayHelperConstants {
 
 	//User String.format() to fill the %s with the business id so that the certificates are seggrated
 	public static String BUSINESS_CERTIFCATES_FILEPATH_PATTERN = "/Documents/%s/Certificates/";
-
+	public static String BUSINESS_IMAGES_FILEPATH_PATTERN = "/Documents/%s/images/";
 	public static String BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN = "/Documents/%s/%s/images";
 
 	public static List<String> FILES_REQUIRED_BY_BUSINESS = Arrays.asList("FoodLicenseCerficate", "GSTCerficate",

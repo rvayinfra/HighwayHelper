@@ -6,6 +6,7 @@ import java.util.Map;
 
 import com.startup.HighwayHelper.mongo.model.Address;
 import com.startup.HighwayHelper.mongo.model.Certificate;
+import com.startup.HighwayHelper.mongo.model.Document;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 
 import lombok.Data;
@@ -36,5 +37,7 @@ public class BusinessDTO {
 	private List<Certificate> certificates;
 	
     private Map<String, Object> approvalData;
+    
+    private List<Document> images;
 
 }

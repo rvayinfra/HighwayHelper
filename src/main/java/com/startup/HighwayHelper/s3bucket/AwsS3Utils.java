@@ -62,7 +62,7 @@ public class AwsS3Utils {
 	public ByteArrayInputStream downloadFileFromS3Bucket(String fileName) {
 		S3Object s3object = null;
 		try {
-			log.debug("Downloading file Name : " + fileName + " from AWS S3 Bucket");
+			log.info("Downloading file Name : " + fileName + " from AWS S3 Bucket");
 			s3object = wrAmazonS3Client.getObject(bucketName, fileName);
 			return new ByteArrayInputStream(IOUtils.toByteArray(s3object.getObjectContent()));
 		} catch (Exception ex) {

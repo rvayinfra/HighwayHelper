@@ -1,6 +1,7 @@
 package com.startup.HighwayHelper.controller;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -13,6 +14,9 @@ import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
@@ -32,12 +36,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.amazonaws.util.IOUtils;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Certificate;
+import com.startup.HighwayHelper.mongo.model.Document;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
@@ -517,6 +524,62 @@ public class AdminController {
 		}
 	}
 
+	@GetMapping(path = "/downloadmenuImages")
+    public ResponseEntity<Object> downloadImage(@RequestParam(name = "menuId") String menuId,
+                                                @RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
+
+        log.debug("Received a request to fetch images for menu: " + menuId + " for Business id : " + id);
+
+        try {
+            BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+
+            if (businessDBObjet == null) {
+                return ResponseEntity.ok("Business unit not found");
+            }
+
+            List<MenuItem> menuItems = businessDBObjet.getMenuItems();
+            if (CollectionUtils.isEmpty(menuItems)) {
+                return ResponseEntity.ok("MenuItems not found");
+            }
+
+            MenuItem menuItem = menuItems.stream()
+                    .filter(item -> item.getId().equals(menuId))
+                    .findAny()
+                    .orElse(null);
+
+            if (menuItem == null) {
+                return ResponseEntity.ok("MenuItem not found");
+            }
+
+            String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id, menuItem.getId());
+
+            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+            try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
+                for (Document image : menuItem.getImages()) {
+                    ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
+                    if(is!=null) {
+                    ZipEntry zipEntry = new ZipEntry(image.getId());
+                    zipOutputStream.putNextEntry(zipEntry);
+                    IOUtils.copy(is, zipOutputStream);
+                    zipOutputStream.closeEntry();
+                    }
+                }
+            }
+
+            byte[] zipBytes = byteArrayOutputStream.toByteArray();
+
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("images.zip").build().toString())
+                    .body(zipBytes);
+
+        } catch (HHDomainException e) {
+            log.error("Exception occurred while downloading images for menu " + menuId + " with message " + e.getMessage());
+            throw new HHDomainException(e.getCode(), e.getMessage());
+        }
+    }
+
+
 	@GetMapping(path = "/getBusinessList")
 	public BusinessListResponse getBusinessListByTypeandRegion(
 			@RequestParam(name = "type", defaultValue = "RESTRAUNT") String type,
@@ -672,6 +735,102 @@ public class AdminController {
 		respObject.put("ROLES", roles);
 		return respObject.toString();
 	}
+	
+	@PostMapping(path = "/addBusinessImages/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<Object> addBusinessImages( @PathVariable String id,
+			@RequestParam Map<String, MultipartFile> fileMap) throws IOException, HHDomainException {
+
+		List<UploadCertificateResponse> response = new ArrayList<>();
+		try {
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+
+			if (businessDBObjet == null) {
+				return ResponseEntity.ok("Business unit not found");
+			}
+
+			
+			String filePath = HighwayHelperConstants.BUSINESS_IMAGES_FILEPATH_PATTERN.formatted(id);
+			
+					List<Document> dbimagesList = businessDBObjet.getImages() == null ? new ArrayList<>()
+							: businessDBObjet.getImages();
+					fileMap.entrySet().stream().forEach((entry) -> {
+						String fileName = entry.getValue().getOriginalFilename();
+						InputStream inputStream;
+						try {
+							inputStream = entry.getValue().getInputStream();
+						} catch (IOException e) {
+							log.error("Exception occured in reading the input stream from the file attached : " + e);
+							response.add(new UploadCertificateResponse(entry.getKey(),
+									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+							return; // only skips this interation
+						}
+						awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
+						Document document = getDocument(entry.getKey(), fileName);
+						response.add(new UploadCertificateResponse(entry.getKey(),
+								HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
+						dbimagesList.add(document);
+					});
+					
+					Map<String, Object> updateMap = new HashMap<>();
+					updateMap.put(BusinessDBObject.BusinessDBObjectPaths.IMAGES, dbimagesList);
+					// Saving the new collection to DB
+					businessDomainService.updateBusinessFieldsbyId(id, updateMap);
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while uploadDocument for id " + id + "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
+	}
+	
+	@GetMapping(path = "/downloadBusinessImages")
+    public ResponseEntity<Object> downloadBusinessImages(
+                                                @RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
+
+        log.debug("Received a request to fetch images for Business id : " + id);
+
+        try {
+            BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+
+            if (businessDBObjet == null) {
+                return ResponseEntity.ok("Business unit not found");
+            }
+
+            
+
+            String filePath = HighwayHelperConstants.BUSINESS_IMAGES_FILEPATH_PATTERN.formatted(id);
+
+            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+            try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
+            	if(!CollectionUtils.isEmpty(businessDBObjet.getImages())){
+                for (Document image : businessDBObjet.getImages()) {
+                    ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
+                    if(is!=null) {
+                    ZipEntry zipEntry = new ZipEntry(image.getId());
+                    zipOutputStream.putNextEntry(zipEntry);
+                    IOUtils.copy(is, zipOutputStream);
+                    zipOutputStream.closeEntry();
+                    }
+                }
+            	}
+            }
+
+            byte[] zipBytes = byteArrayOutputStream.toByteArray();
+
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("images.zip").build().toString())
+                    .body(zipBytes);
+
+        } catch (HHDomainException e) {
+            log.error("Exception occurred while downloading images for business " + id + " with message " + e.getMessage());
+            throw new HHDomainException(e.getCode(), e.getMessage());
+        }
+    }
 
 	// File is expected to be {CertificateType}_{CertificateNumber}
 	private Certificate getCertificate(String key, String fileName) {
@@ -788,5 +947,12 @@ public class AdminController {
 		}
 
 		return isEligible;
+	}
+	private Document getDocument(String key, String fileName) {
+		Document document = new Document();
+		document.setId(fileName);
+		document.setName(key);
+		document.setType("jpeg");
+		return document;
 	}
 }
