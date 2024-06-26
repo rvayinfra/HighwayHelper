@@ -160,8 +160,6 @@ public class BusinessController {
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
 
-			String user = authentication.getName();
-
 			log.info("logged in User" + authentication.getName());
 
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
