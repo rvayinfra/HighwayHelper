@@ -44,7 +44,7 @@ public class ImageController {
 		//If the business id or image id is wrong we send send null as response.
 		log.debug("Received a request to download restraunt Images : " + imageId + " for Business id : " + id);
 
-		String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id);
+		String filePath = HighwayHelperConstants.BUSINESS_IMAGES_FILEPATH_PATTERN.formatted(id);
 		ByteArrayInputStream is = awsS3Utils
 				.downloadFileFromS3Bucket(filePath.concat(imageId));
 
