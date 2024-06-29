@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,8 +39,6 @@ import com.startup.HighwayHelper.response.SubCategory;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
-import com.startup.HighwayHelper.utils.MasterDataConstants;
-
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 

@@ -599,9 +599,8 @@ public class AdminController {
 				//Setting the eligibility for second level approval to false by default and overriding it based on condition later
 				business.setEligibleForSecondLevelApproval(Boolean.FALSE);
 				
-				if (!(business.getApprovalStatus() != null
-						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
-								|| business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
+				if (business.getApprovalStatus() != null
+						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
 					// Check the eligibility for 2nd level approval
 					if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
@@ -634,16 +633,15 @@ public class AdminController {
 			businessDTOList = businessDomainService.findBusinessbyCrtieria(name, type, pincode, district, state,
 					country, region);
 
-			// Populate the eligibility for 2nd level approval if the approved status is not
-			// approved.
+			// Populate the eligibility for 2nd level approval if the approved status is
+			// approved(Which means first stage approved).
 			businessDTOList.forEach(business -> {
 				
 				//Setting the eligibility for second level approval to false by default and overriding it based on condition later
 				business.setEligibleForSecondLevelApproval(Boolean.FALSE);
 				
-				if (!(business.getApprovalStatus() != null
-						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
-								|| business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
+				if (business.getApprovalStatus() != null
+						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
 					// Check the eligibility for 2nd level approval
 					if (isBusinessEligibleForApproval(business.getId())) {
@@ -683,9 +681,8 @@ public class AdminController {
 			//Setting the eligibility for second level approval to false by default and overriding it based on condition later
 			businessDTO.setEligibleForSecondLevelApproval(Boolean.FALSE);
 			
-			if (!(businessDTO.getApprovalStatus() != null
-					&& (businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
-							|| businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
+			if (businessDTO.getApprovalStatus() != null
+					&& (businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
 				// Check the eligibility for 2nd level approval
 				if (isBusinessEligibleForApproval(businessDTO.getId())) {
