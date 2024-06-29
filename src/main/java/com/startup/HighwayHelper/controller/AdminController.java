@@ -644,7 +644,7 @@ public class AdminController {
 						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
 					// Check the eligibility for 2nd level approval
-					if (isBusinessEligibleForApproval(business.getId())) {
+					if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
 						business.setEligibleForSecondLevelApproval(Boolean.TRUE);
 					}
 				}
@@ -685,7 +685,7 @@ public class AdminController {
 					&& (businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
 				// Check the eligibility for 2nd level approval
-				if (isBusinessEligibleForApproval(businessDTO.getId())) {
+				if (isBusinessEligibleForSecondLevelApproval(businessDTO.getId())) {
 					businessDTO.setEligibleForSecondLevelApproval(Boolean.TRUE);
 				}
 			}
