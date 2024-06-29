@@ -595,6 +595,10 @@ public class AdminController {
 			// Populate the eligibility for 2nd level approval if the approved status is not
 			// approved.
 			businessDTOList.forEach(business -> {
+				
+				//Setting the eligibility for second level approval to false by default and overriding it based on condition later
+				business.setEligibleForSecondLevelApproval(Boolean.FALSE);
+				
 				if (!(business.getApprovalStatus() != null
 						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
 								|| business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
@@ -633,6 +637,10 @@ public class AdminController {
 			// Populate the eligibility for 2nd level approval if the approved status is not
 			// approved.
 			businessDTOList.forEach(business -> {
+				
+				//Setting the eligibility for second level approval to false by default and overriding it based on condition later
+				business.setEligibleForSecondLevelApproval(Boolean.FALSE);
+				
 				if (!(business.getApprovalStatus() != null
 						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
 								|| business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
@@ -671,6 +679,20 @@ public class AdminController {
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE, null);
 			}
 			BusinessDTO businessDTO = businessDomainService.transformToBusinessDTO(businessDBObjet);
+			
+			//Setting the eligibility for second level approval to false by default and overriding it based on condition later
+			businessDTO.setEligibleForSecondLevelApproval(Boolean.FALSE);
+			
+			if (!(businessDTO.getApprovalStatus() != null
+					&& (businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED)
+							|| businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.REJECTED)))) {
+
+				// Check the eligibility for 2nd level approval
+				if (isBusinessEligibleForApproval(businessDTO.getId())) {
+					businessDTO.setEligibleForSecondLevelApproval(Boolean.TRUE);
+				}
+			}
+			
 			List<UserDBObject> userList = new ArrayList<>();
 			if(!CollectionUtils.isEmpty(businessDBObjet .getBusinessUsers())) {
 			userList = userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
