@@ -40,4 +40,5 @@ public class BusinessDTO {
     
     private List<Document> images;
 
+    private String secondLevelApprovalStatus;
 }

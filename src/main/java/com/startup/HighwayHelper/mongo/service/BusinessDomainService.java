@@ -1,6 +1,5 @@
 package com.startup.HighwayHelper.mongo.service;
 
-import java.awt.Menu;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -8,12 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
-
 import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
@@ -21,11 +18,9 @@ import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.template.BusinessTemplate;
-import com.startup.HighwayHelper.request.ApprovalRequest;
 import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
-
 import jakarta.validation.Valid;
 
 @Service
@@ -159,6 +154,7 @@ public class BusinessDomainService {
 		businessDTO.setCertificates(businessDBObject.getCertificates());
 		businessDTO.setApprovalData(businessDBObject.getApprovalData());
 		businessDTO.setImages(businessDBObject.getImages());
+		businessDTO.setSecondLevelApprovalStatus(businessDBObject.getSecondLevelApprovalStatus());
 		return businessDTO;
 
 	}

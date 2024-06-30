@@ -27,6 +27,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.CollectionUtils;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -58,6 +59,7 @@ import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.BusinessResponse;
 import com.startup.HighwayHelper.response.BusinessUserListResponse;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
+import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.response.UploadCertificateListResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.response.UserSignUpResponse;
@@ -66,6 +68,8 @@ import com.startup.HighwayHelper.utils.BusinessTypes;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
 import com.startup.HighwayHelper.utils.Roles;
+
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -115,7 +119,7 @@ public class AdminController {
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for " + onBoardBusinessRequest.getName()
-					+ "with message " + e.getMessage());
+			+ "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE,
@@ -151,7 +155,7 @@ public class AdminController {
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for " + onBoardBusinessRequest.getName()
-					+ "with message " + e.getMessage());
+			+ "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_UPDATE_SUCCESSFUL_CODE,
@@ -305,9 +309,8 @@ public class AdminController {
 							HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
 				}
 			} else {
-				return new OnBoardBusinessResponse(
-						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_CODE, businessId,
-						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_MESSAGE);
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_CODE,
+						businessId, HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_MESSAGE);
 			}
 
 		} catch (HHDomainException e) {
@@ -357,7 +360,7 @@ public class AdminController {
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
-	
+
 	@PostMapping(path = "/secondLevelCheck/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public OnBoardBusinessResponse secondLevelCheck(@PathVariable String businessId) throws HHDomainException {
 
@@ -373,7 +376,8 @@ public class AdminController {
 			if (isBusinessEligibleForSecondLevelApproval(businessId)) {
 
 				Map<String, Object> updateMap = new HashMap<>();
-				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVALSTATUS, HighwayHelperConstants.APPROVED);
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVALSTATUS,
+						HighwayHelperConstants.APPROVED);
 				UserInfo userinfo = new UserInfo();
 				userinfo.setEmailId(user);
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVEDBY, userinfo);
@@ -389,8 +393,9 @@ public class AdminController {
 							HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 				} else if (result.getModifiedCount() == 1) {
 					log.debug("Restraunt SecondLevel check completed successfully, Id :" + businessId);
-					return new OnBoardBusinessResponse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_CODE,
-							businessId, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_MESSAGE);
+					return new OnBoardBusinessResponse(
+							HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_CODE, businessId,
+							HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_MESSAGE);
 				} else {
 					return new OnBoardBusinessResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessId,
 							HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
@@ -407,7 +412,6 @@ public class AdminController {
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 	}
-
 
 	@PostMapping(path = "/uploadCertificates/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public UploadCertificateListResponse uploadPDFs(@PathVariable String id,
@@ -525,64 +529,62 @@ public class AdminController {
 	}
 
 	@GetMapping(path = "/downloadmenuImages")
-    public ResponseEntity<Object> downloadImage(@RequestParam(name = "menuId") String menuId,
-                                                @RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
+	public ResponseEntity<Object> downloadImage(@RequestParam(name = "menuId") String menuId,
+			@RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
 
-        log.debug("Received a request to fetch images for menu: " + menuId + " for Business id : " + id);
+		log.debug("Received a request to fetch images for menu: " + menuId + " for Business id : " + id);
 
-        try {
-            BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+		try {
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
 
-            if (businessDBObjet == null) {
-                return ResponseEntity.ok("Business unit not found");
-            }
+			if (businessDBObjet == null) {
+				return ResponseEntity.ok("Business unit not found");
+			}
 
-            List<MenuItem> menuItems = businessDBObjet.getMenuItems();
-            if (CollectionUtils.isEmpty(menuItems)) {
-                return ResponseEntity.ok("MenuItems not found");
-            }
+			List<MenuItem> menuItems = businessDBObjet.getMenuItems();
+			if (CollectionUtils.isEmpty(menuItems)) {
+				return ResponseEntity.ok("MenuItems not found");
+			}
 
-            MenuItem menuItem = menuItems.stream()
-                    .filter(item -> item.getId().equals(menuId))
-                    .findAny()
-                    .orElse(null);
+			MenuItem menuItem = menuItems.stream().filter(item -> item.getId().equals(menuId)).findAny().orElse(null);
 
-            if (menuItem == null) {
-                return ResponseEntity.ok("MenuItem not found");
-            }
-            
-            if (CollectionUtils.isEmpty(menuItem.getImages())) {
-                return ResponseEntity.ok("MenuItem Images not found");
-            }
-            Set<Document> imageSet=menuItem.getImages().stream().collect(Collectors.toSet());
-            String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id, menuItem.getId());
+			if (menuItem == null) {
+				return ResponseEntity.ok("MenuItem not found");
+			}
 
-            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-            try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
-                for (Document image : imageSet) {
-                    ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
-                    if(is!=null) {
-                    ZipEntry zipEntry = new ZipEntry(image.getId());
-                    zipOutputStream.putNextEntry(zipEntry);
-                    IOUtils.copy(is, zipOutputStream);
-                    zipOutputStream.closeEntry();
-                    }
-                }
-            }
+			if (CollectionUtils.isEmpty(menuItem.getImages())) {
+				return ResponseEntity.ok("MenuItem Images not found");
+			}
+			Set<Document> imageSet = menuItem.getImages().stream().collect(Collectors.toSet());
+			String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id,
+					menuItem.getId());
 
-            byte[] zipBytes = byteArrayOutputStream.toByteArray();
+			ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+			try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
+				for (Document image : imageSet) {
+					ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
+					if (is != null) {
+						ZipEntry zipEntry = new ZipEntry(image.getId());
+						zipOutputStream.putNextEntry(zipEntry);
+						IOUtils.copy(is, zipOutputStream);
+						zipOutputStream.closeEntry();
+					}
+				}
+			}
 
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("images.zip").build().toString())
-                    .body(zipBytes);
+			byte[] zipBytes = byteArrayOutputStream.toByteArray();
 
-        } catch (HHDomainException e) {
-            log.error("Exception occurred while downloading images for menu " + menuId + " with message " + e.getMessage());
-            throw new HHDomainException(e.getCode(), e.getMessage());
-        }
-    }
+			return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+					.header(HttpHeaders.CONTENT_DISPOSITION,
+							ContentDisposition.attachment().filename("images.zip").build().toString())
+					.body(zipBytes);
 
+		} catch (HHDomainException e) {
+			log.error("Exception occurred while downloading images for menu " + menuId + " with message "
+					+ e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+	}
 
 	@GetMapping(path = "/getBusinessList")
 	public BusinessListResponse getBusinessListByTypeandRegion(
@@ -595,18 +597,25 @@ public class AdminController {
 			// Populate the eligibility for 2nd level approval if the approved status is not
 			// approved.
 			businessDTOList.forEach(business -> {
-				
-				//Setting the eligibility for second level approval to false by default and overriding it based on condition later
-				business.setEligibleForSecondLevelApproval(Boolean.FALSE);
-				
-				if (business.getApprovalStatus() != null
-						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
-					// Check the eligibility for 2nd level approval
-					if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
-						business.setEligibleForSecondLevelApproval(Boolean.TRUE);
+				// Setting the eligibility for second level approval to false by default and
+				// overriding it based on condition later
+				// Sending this only if the second level status is approved
+				if(!(business.getSecondLevelApprovalStatus() != null && 
+						business.getSecondLevelApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
+
+					business.setEligibleForSecondLevelApproval(Boolean.FALSE);
+
+					if (business.getApprovalStatus() != null
+							&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
+
+						// Check the eligibility for 2nd level approval
+						if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
+							business.setEligibleForSecondLevelApproval(Boolean.TRUE);
+						}
 					}
 				}
+
 			});
 
 			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
@@ -636,16 +645,20 @@ public class AdminController {
 			// Populate the eligibility for 2nd level approval if the approved status is
 			// approved(Which means first stage approved).
 			businessDTOList.forEach(business -> {
-				
-				//Setting the eligibility for second level approval to false by default and overriding it based on condition later
-				business.setEligibleForSecondLevelApproval(Boolean.FALSE);
-				
-				if (business.getApprovalStatus() != null
-						&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
-					// Check the eligibility for 2nd level approval
-					if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
-						business.setEligibleForSecondLevelApproval(Boolean.TRUE);
+				if(!(business.getSecondLevelApprovalStatus() != null && 
+						business.getSecondLevelApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
+					// Setting the eligibility for second level approval to false by default and
+					// overriding it based on condition later
+					business.setEligibleForSecondLevelApproval(Boolean.FALSE);
+
+					if (business.getApprovalStatus() != null
+							&& (business.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
+
+						// Check the eligibility for 2nd level approval
+						if (isBusinessEligibleForSecondLevelApproval(business.getId())) {
+							business.setEligibleForSecondLevelApproval(Boolean.TRUE);
+						}
 					}
 				}
 			});
@@ -677,23 +690,28 @@ public class AdminController {
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE, null);
 			}
 			BusinessDTO businessDTO = businessDomainService.transformToBusinessDTO(businessDBObjet);
-			
-			//Setting the eligibility for second level approval to false by default and overriding it based on condition later
-			businessDTO.setEligibleForSecondLevelApproval(Boolean.FALSE);
-			
-			if (businessDTO.getApprovalStatus() != null
-					&& (businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
 
-				// Check the eligibility for 2nd level approval
-				if (isBusinessEligibleForSecondLevelApproval(businessDTO.getId())) {
-					businessDTO.setEligibleForSecondLevelApproval(Boolean.TRUE);
+			if(!(businessDTO.getSecondLevelApprovalStatus() != null && 
+					businessDTO.getSecondLevelApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
+
+				// Setting the eligibility for second level approval to false by default and
+				// overriding it based on condition later
+				businessDTO.setEligibleForSecondLevelApproval(Boolean.FALSE);
+
+				if (businessDTO.getApprovalStatus() != null
+						&& (businessDTO.getApprovalStatus().equalsIgnoreCase(HighwayHelperConstants.APPROVED))) {
+
+					// Check the eligibility for 2nd level approval
+					if (isBusinessEligibleForSecondLevelApproval(businessDTO.getId())) {
+						businessDTO.setEligibleForSecondLevelApproval(Boolean.TRUE);
+					}
 				}
 			}
-			
+
 			List<UserDBObject> userList = new ArrayList<>();
-			if(!CollectionUtils.isEmpty(businessDBObjet .getBusinessUsers())) {
-			userList = userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
-			userList.forEach(userDB -> userDB.setPassword(null));
+			if (!CollectionUtils.isEmpty(businessDBObjet.getBusinessUsers())) {
+				userList = userDomainService.findUsersByIds(businessDBObjet.getBusinessUsers());
+				userList.forEach(userDB -> userDB.setPassword(null));
 			}
 			return new BusinessResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTO,
 					HighwayHelperConstants.HH_HTTP_SUCCESS_MESSAGE, userList);
@@ -758,9 +776,9 @@ public class AdminController {
 		respObject.put("ROLES", roles);
 		return respObject.toString();
 	}
-	
+
 	@PostMapping(path = "/addBusinessImages/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<Object> addBusinessImages( @PathVariable String id,
+	public ResponseEntity<Object> addBusinessImages(@PathVariable String id,
 			@RequestParam Map<String, MultipartFile> fileMap) throws IOException, HHDomainException {
 
 		List<UploadCertificateResponse> response = new ArrayList<>();
@@ -772,39 +790,38 @@ public class AdminController {
 				return ResponseEntity.ok("Business unit not found");
 			}
 
-			
 			String filePath = HighwayHelperConstants.BUSINESS_IMAGES_FILEPATH_PATTERN.formatted(id);
-			
-					List<Document> dbimagesList = businessDBObjet.getImages() == null ? new ArrayList<>()
-							: businessDBObjet.getImages();
-					fileMap.entrySet().stream().forEach((entry) -> {
-						String fileName = entry.getValue().getOriginalFilename();
-						InputStream inputStream;
-						try {
-							inputStream = entry.getValue().getInputStream();
-						} catch (IOException e) {
-							log.error("Exception occured in reading the input stream from the file attached : " + e);
-							response.add(new UploadCertificateResponse(entry.getKey(),
-									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
-							return; // only skips this interation
-						}
-						if(dbimagesList.stream().anyMatch(image->image.getId().equalsIgnoreCase(fileName))){
-							log.error("Exception due to duplicate file upload ");
-							response.add(new UploadCertificateResponse(entry.getKey(),
-									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
-							return;
-						}
-						awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
-						Document document = getDocument(entry.getKey(), fileName);
-						response.add(new UploadCertificateResponse(entry.getKey(),
-								HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
-						dbimagesList.add(document);
-					});
-					
-					Map<String, Object> updateMap = new HashMap<>();
-					updateMap.put(BusinessDBObject.BusinessDBObjectPaths.IMAGES, dbimagesList);
-					// Saving the new collection to DB
-					businessDomainService.updateBusinessFieldsbyId(id, updateMap);
+
+			List<Document> dbimagesList = businessDBObjet.getImages() == null ? new ArrayList<>()
+					: businessDBObjet.getImages();
+			fileMap.entrySet().stream().forEach((entry) -> {
+				String fileName = entry.getValue().getOriginalFilename();
+				InputStream inputStream;
+				try {
+					inputStream = entry.getValue().getInputStream();
+				} catch (IOException e) {
+					log.error("Exception occured in reading the input stream from the file attached : " + e);
+					response.add(new UploadCertificateResponse(entry.getKey(),
+							HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+					return; // only skips this interation
+				}
+				if (dbimagesList.stream().anyMatch(image -> image.getId().equalsIgnoreCase(fileName))) {
+					log.error("Exception due to duplicate file upload ");
+					response.add(new UploadCertificateResponse(entry.getKey(),
+							HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
+					return;
+				}
+				awsS3Utils.uploadToS3Bucket(filePath.concat(fileName), inputStream);
+				Document document = getDocument(entry.getKey(), fileName);
+				response.add(new UploadCertificateResponse(entry.getKey(),
+						HighwayHelperConstants.HH_FILE_UPLOADED_SUCCESSFULLY));
+				dbimagesList.add(document);
+			});
+
+			Map<String, Object> updateMap = new HashMap<>();
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.IMAGES, dbimagesList);
+			// Saving the new collection to DB
+			businessDomainService.updateBusinessFieldsbyId(id, updateMap);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while uploadDocument for id " + id + "with message " + e.getMessage());
@@ -815,53 +832,136 @@ public class AdminController {
 		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
 		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
 	}
-	
+
+	@Operation(summary = "Deletes the image based on the image id and business id. Should be used to delete the restraunt images i.e Restraunt Interior and Exterior images. Supplying valid id is responsibility of calling entity.")
+	@DeleteMapping(path = "/images/businessImages", produces = MediaType.APPLICATION_JSON_VALUE)
+	public Response deleteRestrauntImages(@RequestParam(name = "imageId") String imageId,
+			@RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
+
+		// Considering the image id and business id is always valid and needs no further
+		// checks
+		// If the business id or image id is wrong we send send null as response.
+		log.debug("Received a request to delete restraunt Images : " + imageId + " for Business id : " + id);
+
+		String filePath = HighwayHelperConstants.BUSINESS_IMAGES_FILEPATH_PATTERN.formatted(id);
+
+		Response response = new Response();
+
+		// deleting the object from s3 bucket
+		if (awsS3Utils.deleteSpecificFileOnS3Bucket(filePath)) {
+
+			// Delete the entry from the database
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+
+			businessDBObjet.getImages().removeIf(x -> x.getId().equals(imageId));
+
+			Map<String, Object> updateMap = new HashMap<>();
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.IMAGES, businessDBObjet.getImages());
+			// Saving the new collection to DB
+			businessDomainService.updateBusinessFieldsbyId(id, updateMap);
+
+			response.setCode(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_CODE);
+			response.setMessage(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE);
+
+		} else {
+			// Some error occured, Eiether the image is not present in s3 bucket or some
+			// error in communicating with S3 Bucket
+			response.setCode(HighwayHelperConstants.INTERNAL_ERROR_CODE);
+			response.setMessage(HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+
+		return response;
+
+	}
+
+	@Operation(summary = "Deletes the image based on the menu id, image id and business id. Should be used to fetch the menu images i.e individual images of dishes.Supplying valid id is responsibility of calling entity.")
+	@DeleteMapping(path = "/images/menuImages")
+	public Object deleteMenuImages(@RequestParam(name = "menuId") String menuId,@RequestParam(name = "imageId") String imageId,
+			@RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
+
+		//Considering the image id and business id is always valid and needs no further checks
+		//If the business id or image id is wrong we send send null as response.
+		log.debug("Received a request to delete menu Images for menu id :  " + menuId + " for Business id : " + id);
+
+		String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id,menuId);
+
+		Response response = new Response();
+
+		//deleting the object from s3 bucket
+		if(awsS3Utils.deleteSpecificFileOnS3Bucket(filePath)) {
+
+			//Delete the entry from the database
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+
+			for (int i=0 ; i<businessDBObjet.getMenuItems().size() ; i++) {
+
+				if (menuId.equals(businessDBObjet.getMenuItems().get(i).getId())) {
+
+					//Removing the image entry from the database
+					businessDBObjet.getMenuItems().get(i).getImages().removeIf( x -> x.getId().equals(imageId));
+
+					businessDomainService.updateMenuItem(businessDBObjet.getMenuItems().get(i), businessDBObjet);
+				}
+			}
+
+			response.setCode(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_CODE);
+			response.setMessage(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE);
+
+		}
+		else {
+			//Some error occured, Eiether the image is not present in s3 bucket or some error in communicating with S3 Bucket
+			response.setCode(HighwayHelperConstants.INTERNAL_ERROR_CODE);
+			response.setMessage(HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+
+		return response;
+	}
+
 	@GetMapping(path = "/downloadBusinessImages")
-    public ResponseEntity<Object> downloadBusinessImages(
-                                                @RequestParam(name = "businessId") String id) throws HHDomainException, IOException {
+	public ResponseEntity<Object> downloadBusinessImages(@RequestParam(name = "businessId") String id)
+			throws HHDomainException, IOException {
 
-        log.debug("Received a request to fetch images for Business id : " + id);
+		log.debug("Received a request to fetch images for Business id : " + id);
 
-        try {
-            BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+		try {
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
 
-            if (businessDBObjet == null) {
-                return ResponseEntity.ok("Business unit not found");
-            }
+			if (businessDBObjet == null) {
+				return ResponseEntity.ok("Business unit not found");
+			}
 
-            
+			String filePath = HighwayHelperConstants.BUSINESS_IMAGES_FILEPATH_PATTERN.formatted(id);
 
-            String filePath = HighwayHelperConstants.BUSINESS_IMAGES_FILEPATH_PATTERN.formatted(id);
+			ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+			try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
+				if (!CollectionUtils.isEmpty(businessDBObjet.getImages())) {
+					Set<Document> imageSet = businessDBObjet.getImages().stream().collect(Collectors.toSet());
 
-            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-            try (ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream)) {
-            	if(!CollectionUtils.isEmpty(businessDBObjet.getImages())){
-                    Set<Document> imageSet=businessDBObjet.getImages().stream().collect(Collectors.toSet());
+					for (Document image : imageSet) {
+						ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
+						if (is != null) {
+							ZipEntry zipEntry = new ZipEntry(image.getId());
+							zipOutputStream.putNextEntry(zipEntry);
+							IOUtils.copy(is, zipOutputStream);
+							zipOutputStream.closeEntry();
+						}
+					}
+				}
+			}
 
-                for (Document image : imageSet) {
-                    ByteArrayInputStream is = awsS3Utils.downloadFileFromS3Bucket(filePath.concat(image.getId()));
-                    if(is!=null) {
-                    ZipEntry zipEntry = new ZipEntry(image.getId());
-                    zipOutputStream.putNextEntry(zipEntry);
-                    IOUtils.copy(is, zipOutputStream);
-                    zipOutputStream.closeEntry();
-                    }
-                }
-            	}
-            }
+			byte[] zipBytes = byteArrayOutputStream.toByteArray();
 
-            byte[] zipBytes = byteArrayOutputStream.toByteArray();
+			return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+					.header(HttpHeaders.CONTENT_DISPOSITION,
+							ContentDisposition.attachment().filename("images.zip").build().toString())
+					.body(zipBytes);
 
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("images.zip").build().toString())
-                    .body(zipBytes);
-
-        } catch (HHDomainException e) {
-            log.error("Exception occurred while downloading images for business " + id + " with message " + e.getMessage());
-            throw new HHDomainException(e.getCode(), e.getMessage());
-        }
-    }
+		} catch (HHDomainException e) {
+			log.error("Exception occurred while downloading images for business " + id + " with message "
+					+ e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+	}
 
 	// File is expected to be {CertificateType}_{CertificateNumber}
 	private Certificate getCertificate(String key, String fileName) {
@@ -916,7 +1016,7 @@ public class AdminController {
 	private List<String> getRoles() {
 		return Arrays.stream(Roles.values()).map(e -> e.name()).collect(Collectors.toList());
 	}
-	
+
 	private Boolean isBusinessEligibleForApproval(String businessId) {
 
 		Boolean isEligible = Boolean.TRUE;
@@ -931,21 +1031,23 @@ public class AdminController {
 		}
 
 		// Checks
-		if (CollectionUtils.isEmpty(business.getApprovalData()) ) {
+		if (CollectionUtils.isEmpty(business.getApprovalData())) {
 
 			isEligible = Boolean.FALSE;
 		} else {
-			Map<String, Object> approvalData=business.getApprovalData();
-			if(!approvalData.get("kitchenHygiene").equals("YES")) {
+			Map<String, Object> approvalData = business.getApprovalData();
+			if (!approvalData.get("kitchenHygiene").equals("YES")) {
 				isEligible = Boolean.FALSE;
 			}
-			if(approvalData.get("restaurantCleanliness").equals("Average")||approvalData.get("restaurantCleanliness").equals("Poor")) {
+			if (approvalData.get("restaurantCleanliness").equals("Average")
+					|| approvalData.get("restaurantCleanliness").equals("Poor")) {
 				isEligible = Boolean.FALSE;
 			}
 		}
 
 		return isEligible;
 	}
+
 	private Boolean isBusinessEligibleForSecondLevelApproval(String businessId) {
 
 		Boolean isEligible = Boolean.TRUE;
@@ -979,6 +1081,7 @@ public class AdminController {
 
 		return isEligible;
 	}
+
 	private Document getDocument(String key, String fileName) {
 		Document document = new Document();
 		document.setId(fileName);
