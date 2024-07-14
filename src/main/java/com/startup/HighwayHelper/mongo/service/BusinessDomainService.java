@@ -1,6 +1,7 @@
 package com.startup.HighwayHelper.mongo.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -11,10 +12,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+
+import com.mongodb.client.model.geojson.Point;
+import com.mongodb.client.model.geojson.Position;
 import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
+import com.startup.HighwayHelper.mongo.model.Location;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.template.BusinessTemplate;
@@ -29,18 +34,18 @@ public class BusinessDomainService {
 	@Autowired
 	BusinessTemplate businessTemplate;
 
-	public BusinessDBObject saveBusiness(OnBoardBusinessRequest signUpRequest,String user) throws HHDomainException {
+	public BusinessDBObject saveBusiness(OnBoardBusinessRequest signUpRequest, String user) throws HHDomainException {
 
 		try {
 
-			return businessTemplate.save(transformToBusinessDBObject(signUpRequest,user));
+			return businessTemplate.save(transformToBusinessDBObject(signUpRequest, user));
 
 		} catch (HHDomainException e) {
 
 			throw e;
 		}
 	}
-	
+
 	public BusinessDBObject findBusinessbyId(String businessDBObjectId) throws HHDomainException {
 
 		try {
@@ -52,12 +57,12 @@ public class BusinessDomainService {
 			throw e;
 		}
 	}
-	
+
 	public List<BusinessDTO> findBusinessbyTypeAndRegion(String type, String region) throws HHDomainException {
-		
+
 		List<BusinessDTO> businessDTOList = new ArrayList<>();
 		try {
-			
+
 			List<BusinessDBObject> businessDBList = businessTemplate.findAllByTypeAndRegion(type, region);
 
 			businessDTOList = transformToBusinessDTOList(businessDBList);
@@ -68,14 +73,32 @@ public class BusinessDomainService {
 		}
 		return businessDTOList;
 	}
-	
+
 	public List<BusinessDTO> findBusinessbyCrtieria(String name, String type, String pincode, String district,
-			String state, String country,String region) throws HHDomainException {
+			String state, String country, String region) throws HHDomainException {
 
 		try {
 
 			List<BusinessDTO> businessList = new ArrayList<>();
-			businessTemplate.findbyCriteria(name, type, pincode, district, state, country,region).forEach((businessDBObj) -> {
+			businessTemplate.findbyCriteria(name, type, pincode, district, state, country, region)
+					.forEach((businessDBObj) -> {
+						businessList.add(transformToBusinessDTO(businessDBObj));
+					});
+			return businessList;
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
+	public List<BusinessDTO> findNearByBusinessesByLocation(double longitude, double latitude)
+			throws HHDomainException {
+
+		try {
+
+			List<BusinessDTO> businessList = new ArrayList<>();
+			businessTemplate.findNearByBusinessesByLocation(longitude, latitude).forEach((businessDBObj) -> {
 				businessList.add(transformToBusinessDTO(businessDBObj));
 			});
 			return businessList;
@@ -86,13 +109,30 @@ public class BusinessDomainService {
 		}
 	}
 	
+	
+	public List<BusinessDTO> findBusinessesWithinShape(List<Location> edges)
+			throws HHDomainException {
+
+		try {
+
+			List<BusinessDTO> businessList = new ArrayList<>();
+			businessTemplate.findBusinessesWithinShape(edges).forEach((businessDBObj) -> {
+				businessList.add(transformToBusinessDTO(businessDBObj));
+			});
+			return businessList;
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
 	public BusinessDTO findBusinessbyBusinessUser(String businessUserId) throws HHDomainException {
 
 		try {
 
-			BusinessDBObject businessDBObj= businessTemplate.findbyBusinessUser(businessUserId);
-			
-			
+			BusinessDBObject businessDBObj = businessTemplate.findbyBusinessUser(businessUserId);
+
 			return transformToBusinessDTO(businessDBObj);
 
 		} catch (HHDomainException e) {
@@ -100,8 +140,9 @@ public class BusinessDomainService {
 			throw e;
 		}
 	}
-	
-	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap) throws HHDomainException {
+
+	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap)
+			throws HHDomainException {
 
 		try {
 
@@ -113,39 +154,46 @@ public class BusinessDomainService {
 		}
 	}
 
-	private BusinessDBObject transformToBusinessDBObject(OnBoardBusinessRequest onBoardBusinessReq,String userName) {
+	private BusinessDBObject transformToBusinessDBObject(OnBoardBusinessRequest onBoardBusinessReq, String userName) {
 
 		BusinessDBObject businessObj = new BusinessDBObject();
 		businessObj.setType(onBoardBusinessReq.getType());
 		businessObj.setName(onBoardBusinessReq.getName());
 		businessObj.setAddress(onBoardBusinessReq.getAddress());
+		businessObj.getAddress().setPoint(
+				new Point(new Position(Arrays.asList(onBoardBusinessReq.getAddress().getLocation().getLongitude(),
+						onBoardBusinessReq.getAddress().getLocation().getLatitude()))));
 		businessObj.setRegion(onBoardBusinessReq.getAddress().getState());
 		businessObj.setPhoneNo(onBoardBusinessReq.getPhoneNo());
 		businessObj.setOwnerInfo(onBoardBusinessReq.getOwnerInfo());
 		businessObj.setCreatedDate(new Date());
-		UserInfo createdbyUser=new UserInfo();
+		UserInfo createdbyUser = new UserInfo();
 		createdbyUser.setName(userName);
 		businessObj.setCreatedByUser(createdbyUser);
 		businessObj.setApprovalStatus(HighwayHelperConstants.PENDING);
 		return businessObj;
 
 	}
-	
+
 	private List<BusinessDTO> transformToBusinessDTOList(List<BusinessDBObject> businessDBObjectList) {
-		List<BusinessDTO> businessDTOList=new ArrayList<>();
-		if(!CollectionUtils.isEmpty(businessDBObjectList)) {
-			businessDTOList=businessDBObjectList.stream().map(busineessObj->transformToBusinessDTO(busineessObj)).collect(Collectors.toList());
+		List<BusinessDTO> businessDTOList = new ArrayList<>();
+		if (!CollectionUtils.isEmpty(businessDBObjectList)) {
+			businessDTOList = businessDBObjectList.stream().map(busineessObj -> transformToBusinessDTO(busineessObj))
+					.collect(Collectors.toList());
 		}
 		return businessDTOList;
 	}
-	
+
 	public BusinessDTO transformToBusinessDTO(BusinessDBObject businessDBObject) {
-		
+
 		BusinessDTO businessDTO = new BusinessDTO();
 		businessDTO.setId(businessDBObject.getId());
 		businessDTO.setType(businessDBObject.getType());
 		businessDTO.setName(businessDBObject.getName());
 		businessDTO.setAddress(businessDBObject.getAddress());
+		List<Double> position = businessDBObject.getAddress().getPoint().getCoordinates().getValues();
+		businessDTO.getAddress().setLocation(new Location(position.get(1),position.get(0)));
+		businessDTO.getAddress().setPoint(null);
 		businessDTO.setPhoneNo(businessDBObject.getPhoneNo());
 		businessDTO.setOwnerInfo(businessDBObject.getOwnerInfo());
 		businessDTO.setCreatedDate(businessDBObject.getCreatedDate());
@@ -161,14 +209,14 @@ public class BusinessDomainService {
 
 	public MenuItem addMenuItem(@Valid MenuItemRequest menuItemRequest, BusinessDBObject businessDBObjet)
 			throws HHDomainException {
-		MenuItem menuItemObj = transformToMenuItem(menuItemRequest,businessDBObjet.getName());
+		MenuItem menuItemObj = transformToMenuItem(menuItemRequest, businessDBObjet.getName());
 		try {
 			List<MenuItem> dbMenuItem = businessDBObjet.getMenuItems();
 			if (CollectionUtils.isEmpty(dbMenuItem)) {
 				dbMenuItem = new ArrayList<>();
 			}
-			if(menuItemObj.getId()==null){
-				menuItemObj.setId(businessDBObjet.getId()+"_"+(dbMenuItem.size()+1));
+			if (menuItemObj.getId() == null) {
+				menuItemObj.setId(businessDBObjet.getId() + "_" + (dbMenuItem.size() + 1));
 			}
 			Optional<MenuItem> menuitem = dbMenuItem.stream()
 					.filter(item -> (item.getName().equalsIgnoreCase(menuItemObj.getName())
@@ -189,16 +237,16 @@ public class BusinessDomainService {
 
 		return menuItemObj;
 	}
-	
+
 	private MenuItem transformToMenuItem(MenuItemRequest menuItemRequest, String bName) {
-		MenuItem menuItem=new MenuItem();
+		MenuItem menuItem = new MenuItem();
 		menuItem.setId(menuItemRequest.getId());
 		menuItem.setCategory(menuItemRequest.getCategory());
 		menuItem.setName(menuItemRequest.getName());
 		menuItem.setSubcategory(menuItemRequest.getSubcategory());
 		menuItem.setDescription(menuItemRequest.getDescription());
 		menuItem.setIngredients(menuItemRequest.getIngredients());
-		menuItem.setMenutype( MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
+		menuItem.setMenutype(MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
 		menuItem.setIsAvailable(menuItemRequest.getIsAvailable());
 		menuItem.setQuantity(menuItemRequest.getQuantity());
 		menuItem.setPrice(menuItemRequest.getPrice());
@@ -212,7 +260,7 @@ public class BusinessDomainService {
 
 	public MenuItem updateMenuItem(MenuItem menuItem, BusinessDBObject businessDBObj) throws HHDomainException {
 		Map<String, Object> updateMap = new HashMap<>();
-		List<MenuItem> dbMenuItems=businessDBObj.getMenuItems();
+		List<MenuItem> dbMenuItems = businessDBObj.getMenuItems();
 		Optional<MenuItem> menuitem = dbMenuItems.stream()
 				.filter(item -> (item.getName().equalsIgnoreCase(menuItem.getName())
 						&& item.getCategory().equalsIgnoreCase(menuItem.getCategory())))
@@ -232,10 +280,11 @@ public class BusinessDomainService {
 		}
 		return menuItem;
 	}
-	
-	public UpdateResult updateApprovalData(Map<String, Object> approvalData, BusinessDBObject businessDBObj) throws HHDomainException {
+
+	public UpdateResult updateApprovalData(Map<String, Object> approvalData, BusinessDBObject businessDBObj)
+			throws HHDomainException {
 		Map<String, Object> updateMap = new HashMap<>();
-		
+
 		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALDATA, approvalData);
 		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
 
@@ -243,28 +292,27 @@ public class BusinessDomainService {
 			return businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
 		} catch (HHDomainException e) {
 			throw e;
-			 
+
 		}
 	}
 
-
-	public String updatefromBusinessRequest(BusinessDBObject businessDBObjet,
-			OnBoardBusinessRequest businessRequest) throws HHDomainException {
+	public String updatefromBusinessRequest(BusinessDBObject businessDBObjet, OnBoardBusinessRequest businessRequest)
+			throws HHDomainException {
 		Map<String, Object> updateMap = new HashMap<>();
-		if(StringUtils.hasText(businessRequest.getName()) ) {
+		if (StringUtils.hasText(businessRequest.getName())) {
 			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.NAME, businessRequest.getName());
 		}
-		if(StringUtils.hasText(businessRequest.getType())) {
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.TYPE,businessRequest.getType());
+		if (StringUtils.hasText(businessRequest.getType())) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.TYPE, businessRequest.getType());
 		}
-		if(StringUtils.hasText(businessRequest.getPhoneNo())){
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.PHONENO,businessRequest.getPhoneNo());
+		if (StringUtils.hasText(businessRequest.getPhoneNo())) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.PHONENO, businessRequest.getPhoneNo());
 		}
-		if(businessRequest.getOwnerInfo()!=null && businessRequest.getOwnerInfo().getName()!=null) {
+		if (businessRequest.getOwnerInfo() != null && businessRequest.getOwnerInfo().getName() != null) {
 			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OWNERINFO, businessRequest.getOwnerInfo());
 		}
-		if(businessRequest.getAddress()!=null && businessRequest.getAddress().getLocation()!=null) {
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.ADDRESS,businessRequest.getAddress());
+		if (businessRequest.getAddress() != null && businessRequest.getAddress().getPoint() != null) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.ADDRESS, businessRequest.getAddress());
 		}
 		try {
 			businessTemplate.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
@@ -274,5 +322,5 @@ public class BusinessDomainService {
 		}
 		return businessDBObjet.getId();
 	}
-	
+
 }
