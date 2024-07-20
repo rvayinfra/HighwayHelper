@@ -8,6 +8,7 @@ import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -39,6 +40,10 @@ public class UserSignUpRequest {
 	
 	private String lastName;
 	
+	@NotBlank(message ="The mobileNumber should not be null or empty")
+	@NotNull(message ="The mobileNumber should not be null or empty")
+	@Size(min=10, max=10 , message= "The size of mobileNumber should be 10")
+ 	@Pattern(regexp = HighwayHelperConstants.HH_MOBILE_NUMBER_REGEX_PATTERN , message = "mobileNumber supplied is not in specified format")
 	private BigInteger mobileNumber;
 	
 	private String address;
@@ -49,6 +54,7 @@ public class UserSignUpRequest {
 	
 	@NotBlank(message ="The DOB should not be null or empty")
 	@NotNull(message ="The DOB should not be null or empty")
+	@Past(message="The DOB should be past date")
 	private String dateOfBirth;
 	
 	private List<String> roles;
