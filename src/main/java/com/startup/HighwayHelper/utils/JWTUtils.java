@@ -44,9 +44,27 @@ public class JWTUtils {
 
 		String userDetails = ((Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal())
 				.getClaim("userDetails");
-
+		
 		return userDetails;
 
+	}
+	
+	/***
+	 * Returns true if the user in the session is "Restraunt Owner"
+	 * @return
+	 */
+	public Boolean isRestrauntOwner() {
+
+		return isScopePresent(Roles.RESTAURANT_OWNER.name());
+
+	}
+	
+	private Boolean isScopePresent(String scope) {
+		
+		List<String> scopes = ((Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal())
+				.getClaim("scope");
+		
+		return scopes.contains(scope);
 	}
 
 }

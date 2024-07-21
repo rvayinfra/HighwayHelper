@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,12 +40,14 @@ import com.startup.HighwayHelper.response.SubCategory;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.JWTUtils;
+
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @Slf4j
-@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER')")
+@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER')")
 public class BusinessController {
 
 	@Autowired
@@ -52,6 +55,9 @@ public class BusinessController {
 
 	@Autowired
 	AwsS3Utils awsS3Utils;
+	
+	@Autowired
+	JWTUtils jwtUtils;
 
 	@PostMapping(path = "/addMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public MenuItemUpdateResponse addMenuItem(@PathVariable String businessId,
@@ -61,7 +67,7 @@ public class BusinessController {
 				+ menuItemRequest.getName());
 		MenuItem menuItem = null;
 		try {
-			var authentication = SecurityContextHolder.getContext().getAuthentication();
+			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
 			String user = authentication.getName();
 
@@ -74,6 +80,13 @@ public class BusinessController {
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 			} else if (businessDBObjet.getApprovalStatus() != null
 					&& businessDBObjet.getApprovalStatus().equals(HighwayHelperConstants.APPROVED)) {
+				
+				//If the user in request is Restrunt owner he should be able edit only his Business.
+				if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+					
+					return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+							HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+				}
 
 				menuItem = businessDomainService.addMenuItem(menuItemRequest, businessDBObjet);
 
@@ -97,7 +110,7 @@ public class BusinessController {
 		}
 
 	}
-	
+
 	@PostMapping(path = "/updateMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public MenuItemUpdateResponse updateMenuItem(@PathVariable String businessId,
 			@RequestBody @Valid MenuItemRequest menuItemRequest) throws UserSignUpException, HHDomainException {
@@ -111,9 +124,9 @@ public class BusinessController {
 			String user = authentication.getName();
 
 			log.info("logged in User" + user);
-			if(businessId==null) {
-				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
-						businessId,null, HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			if (businessId == null) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId, null,
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 			}
 
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
@@ -121,14 +134,23 @@ public class BusinessController {
 			if (businessDBObjet == null) {
 				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
-			} 
-			List<MenuItem> menuItemList=businessDBObjet.getMenuItems();
-			if(!menuItemList.stream().anyMatch(i->i.getId().equalsIgnoreCase(menuItemRequest.getId()))) {
-				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_MENUITEM_ID_CODE,
-						businessId,null, HighwayHelperConstants.HH_INVALID_MENUITEM_MESSAGE);
-			}else {
-				Optional<MenuItem> dBmenuItem= menuItemList.stream().filter(i->i.getId().equalsIgnoreCase(menuItemRequest.getId())).findFirst();
-				MenuItem updatedMenuItem=updateFromMenuItemRequest(dBmenuItem.get(),menuItemRequest);
+			}
+			
+			//If the user in request is Restrunt owner he should be able edit only his Business.
+			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+				
+				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			
+			List<MenuItem> menuItemList = businessDBObjet.getMenuItems();
+			if (!menuItemList.stream().anyMatch(i -> i.getId().equalsIgnoreCase(menuItemRequest.getId()))) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_MENUITEM_ID_CODE, businessId, null,
+						HighwayHelperConstants.HH_INVALID_MENUITEM_MESSAGE);
+			} else {
+				Optional<MenuItem> dBmenuItem = menuItemList.stream()
+						.filter(i -> i.getId().equalsIgnoreCase(menuItemRequest.getId())).findFirst();
+				MenuItem updatedMenuItem = updateFromMenuItemRequest(dBmenuItem.get(), menuItemRequest);
 				menuItem = businessDomainService.updateMenuItem(updatedMenuItem, businessDBObjet);
 
 				log.debug("MenuItem added successfully for business: " + businessId + " with name: "
@@ -138,7 +160,7 @@ public class BusinessController {
 						businessId, menuItem.getId(),
 						HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
 
-			} 
+			}
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with name: "
@@ -152,7 +174,7 @@ public class BusinessController {
 	public MenuListResonse getMenuList(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a valid request to get MenuItemList for business: " + businessId);
-		MenuItemList menuItemList=new MenuItemList();
+		MenuItemList menuItemList = new MenuItemList();
 		List<MenuItem> menuItems = new ArrayList<>();
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -165,29 +187,40 @@ public class BusinessController {
 				return new MenuListResonse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, menuItems,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 			}
+			
+			//If the user in request is Restrunt owner he should be able edit only his Business.
+			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+				
+				return new MenuListResonse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
 
 			menuItems = businessDBObjet.getMenuItems();
-			List<Category> categoryList=new ArrayList<>();
-			if(!CollectionUtils.isEmpty(menuItems)) {
-			Map<String, List<MenuItem>> categorygroup=menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ));
-			for (var entry : categorygroup.entrySet()) {
-				Category category=new Category();
-				category.setName(entry.getKey());
-				List<SubCategory> subcategoryList=new ArrayList<>();
-				Map<String, List<MenuItem>>  subCategorygroup=entry.getValue().stream().collect(Collectors.groupingBy(MenuItem::getSubcategory ));
-				for (var subentry : subCategorygroup.entrySet()) {
-					SubCategory subCategory=new SubCategory();
-					subCategory.setName(subentry.getKey());
-					subCategory.setItemList(subentry.getValue());
-					subcategoryList.add(subCategory);
+			List<Category> categoryList = new ArrayList<>();
+			if (!CollectionUtils.isEmpty(menuItems)) {
+				Map<String, List<MenuItem>> categorygroup = menuItems.stream()
+						.collect(Collectors.groupingBy(MenuItem::getCategory));
+				for (var entry : categorygroup.entrySet()) {
+					Category category = new Category();
+					category.setName(entry.getKey());
+					List<SubCategory> subcategoryList = new ArrayList<>();
+					Map<String, List<MenuItem>> subCategorygroup = entry.getValue().stream()
+							.collect(Collectors.groupingBy(MenuItem::getSubcategory));
+					for (var subentry : subCategorygroup.entrySet()) {
+						SubCategory subCategory = new SubCategory();
+						subCategory.setName(subentry.getKey());
+						subCategory.setItemList(subentry.getValue());
+						subcategoryList.add(subCategory);
+					}
+					category.setSubcategories(subcategoryList);
+					categoryList.add(category);
 				}
-				category.setSubcategories(subcategoryList);
-				categoryList.add(category);
 			}
-			}
-			
+
 			menuItemList.setCategories(categoryList);
-			//			groupedMenu = menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory , Collectors.groupingBy(MenuItem::getSubcategory)));
+			// groupedMenu =
+			// menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ,
+			// Collectors.groupingBy(MenuItem::getSubcategory)));
 			log.debug("get MenuItemList successfully for business: " + businessId);
 
 		} catch (HHDomainException e) {
@@ -195,8 +228,8 @@ public class BusinessController {
 					+ e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
-		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId, menuItemList,
-				HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
+		return new MenuListResonse(HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_CODE, businessId,
+				menuItemList, HighwayHelperConstants.HH_RESTRAUNT_ONBOARD_SUCCESSFUL_MESSAGE);
 
 	}
 
@@ -207,17 +240,25 @@ public class BusinessController {
 		List<UploadCertificateResponse> response = new ArrayList<>();
 		try {
 
+			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
 
 			if (businessDBObjet == null) {
 				return ResponseEntity.ok("Business unit not found");
+			}
+			
+			//If the user in request is Restrunt owner he should be able edit only his Business.
+			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+				
+				return ResponseEntity.ok(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			
 			}
 
 			if (CollectionUtils.isEmpty(businessDBObjet.getMenuItems())
 					|| businessDBObjet.getMenuItems().stream().noneMatch(i -> itemId.equals(i.getId()))) {
 				return ResponseEntity.ok("MenuItem not found");
 			}
-			String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id,itemId);
+			String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id, itemId);
 			for (MenuItem menuItem : businessDBObjet.getMenuItems()) {
 				if (itemId.equals(menuItem.getId())) {
 					List<Document> dbimagesList = menuItem.getImages() == null ? new ArrayList<>()
@@ -233,7 +274,7 @@ public class BusinessController {
 									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
 							return; // only skips this interation
 						}
-						if(dbimagesList.stream().anyMatch(image->image.getId().equalsIgnoreCase(fileName))){
+						if (dbimagesList.stream().anyMatch(image -> image.getId().equalsIgnoreCase(fileName))) {
 							log.error("Exception due to duplicate file upload ");
 							response.add(new UploadCertificateResponse(entry.getKey(),
 									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
@@ -259,7 +300,7 @@ public class BusinessController {
 		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
 		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
 	}
-	 
+
 	private MenuItem updateFromMenuItemRequest(MenuItem menuItem, MenuItemRequest menuItemRequest) {
 		menuItem.setId(menuItemRequest.getId());
 		menuItem.setCategory(menuItemRequest.getCategory());
@@ -267,7 +308,7 @@ public class BusinessController {
 		menuItem.setSubcategory(menuItemRequest.getSubcategory());
 		menuItem.setDescription(menuItemRequest.getDescription());
 		menuItem.setIngredients(menuItemRequest.getIngredients());
-		menuItem.setMenutype( MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
+		menuItem.setMenutype(MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
 		menuItem.setIsAvailable(menuItemRequest.getIsAvailable());
 		menuItem.setQuantity(menuItemRequest.getQuantity());
 		menuItem.setPrice(menuItemRequest.getPrice());
@@ -286,5 +327,18 @@ public class BusinessController {
 		document.setType("jpeg");
 		return document;
 	}
-	
+
+	private Boolean isUserOwnerOfBusiness(Authentication authentication, BusinessDBObject businessDBObject) {
+
+		Boolean isOwner = Boolean.FALSE;
+
+		if (jwtUtils.isRestrauntOwner() && businessDBObject.getOwnerInfo() != null && businessDBObject.getOwnerInfo().getEmailId() != null
+				&& businessDBObject.getOwnerInfo().getEmailId().equals(authentication.getName())) {
+
+			isOwner = Boolean.TRUE;
+		}
+
+		return isOwner;
+	}
+
 }
