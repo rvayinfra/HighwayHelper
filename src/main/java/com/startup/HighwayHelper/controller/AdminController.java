@@ -1044,6 +1044,15 @@ public class AdminController {
 				isEligible = Boolean.FALSE;
 			}
 		}
+		
+		//Check the certificates
+		if(CollectionUtils.isEmpty(business.getCertificates())) {
+			return Boolean.FALSE;
+		}
+		
+		if(business.getCertificates().size() < 2) {
+			return Boolean.FALSE;
+		}
 
 		return isEligible;
 	}

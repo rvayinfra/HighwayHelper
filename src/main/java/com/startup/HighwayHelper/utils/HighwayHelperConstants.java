@@ -117,7 +117,6 @@ public class HighwayHelperConstants {
 
 	
 	public static final String HH_PASSWORD_REGEX_PATTERN = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=])(?=\\S+$).{8,}$";
-	public static final String HH_MOBILE_NUMBER_REGEX_PATTERN = "^\\+?[0-9. ()-]{10,25}$";
 
 	//Business Status
 	public static String APPROVED = "APPROVED";
