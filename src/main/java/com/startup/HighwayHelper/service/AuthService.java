@@ -42,6 +42,9 @@ public class AuthService {
 				ObjectMapper mapper = new ObjectMapper();
 				User user = new User();
 				user.setUserName(loginRequest.getUsername());
+				//Populating busiess id for the business users
+				user.setBusinessId(updatedToken.getUserObject().getBusinessId());
+				
 				String userDetails = mapper.writeValueAsString(user);
 				
 				List<String> scopesList = updatedToken.getAuthorities().stream().map( (authority) -> authority.getAuthority()).collect(Collectors.toList());

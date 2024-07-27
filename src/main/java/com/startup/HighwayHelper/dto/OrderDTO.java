@@ -1,0 +1,49 @@
+package com.startup.HighwayHelper.dto;
+
+import java.util.Date;
+import java.util.List;
+import com.startup.HighwayHelper.mongo.model.OrderItem;
+import lombok.Data;
+
+@Data
+public class OrderDTO {
+
+	private String orderId;
+	
+	private String paymentId;
+	
+	private String customerId;
+	
+	private String customerName;
+	
+	private String businessId;
+	
+	private String businessName;
+	
+	private List<OrderItem> items;
+	
+	private String paymentStatus;
+	
+	private String orderStatus;
+	
+	private String coupon;
+	
+	private double price;
+	
+	private double discount;
+	
+	private double finalPrice;
+	
+	private Date createdDateTime;
+	
+	private Date acceptedDateTime;
+	
+	private Date preparedDateTime;
+	
+	private Date rejectedDateTime;
+	
+	private String rejectedReason;
+	
+	private Date completedDateTime;
+	
+}

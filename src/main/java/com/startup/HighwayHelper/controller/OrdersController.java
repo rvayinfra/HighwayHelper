@@ -1,0 +1,450 @@
+package com.startup.HighwayHelper.controller;
+
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import com.startup.HighwayHelper.dto.OrderDTO;
+import com.startup.HighwayHelper.exception.HHDomainException;
+import com.startup.HighwayHelper.exception.HHInternalException;
+import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
+import com.startup.HighwayHelper.mongo.model.MenuItem;
+import com.startup.HighwayHelper.mongo.model.OrderDBObject;
+import com.startup.HighwayHelper.mongo.model.OrderItem;
+import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
+import com.startup.HighwayHelper.mongo.service.OrderDomainService;
+import com.startup.HighwayHelper.request.CreateOrderRequest;
+import com.startup.HighwayHelper.response.CreateOrderResponse;
+import com.startup.HighwayHelper.response.OrdersListResponse;
+import com.startup.HighwayHelper.security.config.User;
+import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.JWTUtils;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
+
+/****
+ * Collection of API's responsible for the order management with the below
+ * listed funtionalities
+ * 
+ * <br/>
+ * 
+ * <br/>
+ * 1. API to create a payment_order_id which should be used in transactions,
+ * <br/>
+ * 2. API to save payment status i.e either success/failure. <br/>
+ * 3. API to fetch recent orders of a restraunt. <br/>
+ * 4. API to let restraunts intimate user the food is ready. <br/>
+ * 5. API to let restraunts close the order after serving.
+ * 
+ * 
+ * @author chsow
+ *
+ */
+@RestController
+@Slf4j
+@RequestMapping("/orders")
+@Tag(name = "Orders Resource")
+public class OrdersController {
+
+	@Autowired
+	OrderDomainService orderDomainService;
+	
+	@Autowired
+	BusinessDomainService businessDomainService;
+
+	@Autowired
+	JWTUtils jwtUtils;
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "Should be called to create an order in the system. Returns paymentId, OrderId in the response which should be used in the all the later transactions")
+	@PostMapping(path = "/createOrder", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public CreateOrderResponse createOrder(@RequestBody CreateOrderRequest createOrderRequest) {
+
+		
+		log.debug("Received a valid request to place order for user : " + createOrderRequest.getCustomerId());
+		CreateOrderResponse response = null;
+		try {
+
+			BusinessDBObject businessDBObject = businessDomainService.findBusinessbyId(createOrderRequest.getBusinessId());
+			
+			if(!validateOrderRequest(createOrderRequest, businessDBObject)) {
+				
+				response = new CreateOrderResponse();
+				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_CODE);
+				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			
+			
+			// Create order with 3rd party API for the payment transaction ??Yet to be done
+			String paymentID = "XYZ";
+
+			// Save the order to DB
+			OrderDTO orderDto = transformToOrderDTO(createOrderRequest);
+			orderDto.setPaymentId(paymentID);
+			orderDto.setOrderStatus(OrderDBObject.OrderStatus.CREATED.toString());
+			orderDto.setPaymentStatus(OrderDBObject.PaymentStatus.PENDING.toString());
+			orderDto.setCreatedDateTime(Date.from(Instant.now()));
+
+			// Order id would be populated here
+			orderDto = orderDomainService.save(orderDto);
+
+			// Populate the id in the response and push back
+			response = tranformToCreateOrderResponse(orderDto);
+			response.setCode(HighwayHelperConstants.HH_ORDER_CREATED_SUCCESSFULLY_CODE);
+			response.setMessage(HighwayHelperConstants.HH_ORDER_CREATED_SUCCESSFULLY_MESSASGE);
+
+		} catch (Exception e) {
+
+			log.error("Exception occured while creating order by user : " + createOrderRequest.getCustomerId());
+			response = new CreateOrderResponse();
+			response.setCode(HighwayHelperConstants.HH_ORDER_CREATION_FAILED_CODE);
+			response.setMessage(HighwayHelperConstants.HH_ORDER_CREATION_FAILED_MESSASGE);
+		}
+		return response;
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "Should be called to update the payment status at the server side with payment id created from createOrder API")
+	@PostMapping(path = "/updatePaymentStatus/{paymentId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public Object updatePaymentStatus(@PathVariable String paymentId,
+			@RequestParam(name = "isPaymentSuccessfull") Boolean isPaymentSuccessfull) {
+
+		log.debug("Received a valid request to update payment status for the paymentID : " + paymentId);
+		try {
+
+			// Validate whether the same user did the payment
+			OrderDTO orderDTO = orderDomainService.findbyPaymentId(paymentId);
+
+			if (orderDTO == null) {
+				return ResponseEntity.badRequest().body("Invalid Payment ID");
+			} else if (!orderDTO.getPaymentStatus().equalsIgnoreCase(OrderDBObject.PaymentStatus.PENDING.toString())) {
+				return ResponseEntity.badRequest().body("Payment Id already processed");
+			} else {
+
+				if (isPaymentSuccessfull) {
+					// Marking the order as successfull
+					orderDTO.setPaymentStatus(OrderDBObject.PaymentStatus.SUCCCESSFULL.toString());
+				} else {
+					// Marking the order as Failed
+					orderDTO.setPaymentStatus(OrderDBObject.PaymentStatus.FAILED.toString());
+				}
+				// Saving it to database
+				orderDomainService.save(orderDTO);
+
+				// ??Payment is done so the restraunt has to be intimated here
+
+				return ResponseEntity.ok().body("Payment status updated successfully");
+			}
+
+		} catch (Exception e) {
+
+			log.error("Exception occured while updating the payment status for payment id : " + paymentId);
+			return ResponseEntity.internalServerError().body(e.getMessage());
+		}
+	}
+
+	@Operation(summary = "Returns orders in the system for the requested restraunt which are in created status")
+	@GetMapping(path = "/fetchNewOrders/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	public OrdersListResponse getNewFoodOrders(@PathVariable String businessId) throws HHInternalException {
+
+		log.debug("Received a valid request to fetch new food orders for business Id : " + businessId);
+
+		try {
+
+			if (isUserEligibleToUpdateOrder(businessId)) {
+
+				OrdersListResponse response = new OrdersListResponse();
+				response.setOrdersList(orderDomainService.findNewOrdersByBusinessId(businessId));
+				return response;
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while fetching new food orders for business Id : " + businessId);
+			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@Operation(summary = "Should be called to accept an order by the restraunt providing order id")
+	@PostMapping(path = "/acceptOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public Object acceptOrder(@PathVariable String orderId) throws HHInternalException {
+
+		log.debug("Received a valid request to acccept the order with orderId : " + orderId);
+
+		try {
+
+			OrderDTO orderDto = orderDomainService.findbyId(orderId);
+
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+
+				orderDto.setOrderStatus(OrderDBObject.OrderStatus.ACCEPTED.toString());
+				orderDto.setAcceptedDateTime(Date.from(Instant.now()));
+
+				orderDomainService.save(orderDto);
+
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			// User has to be intimated regarding the acceptance of the order
+
+			return ResponseEntity.ok("Order Accepted Successfully");
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while acccepting the order with orderId : " + orderId);
+			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@Operation(summary = "Should be called to reject an order by the restraunt providing order id")
+	@PostMapping(path = "/rejectOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public Object rejectOrder(@PathVariable String orderId,
+			@RequestHeader(name = "rejectionReason") String rejectionReason) throws HHInternalException {
+
+		log.debug("Received a valid request to acccept the order with orderId : " + orderId);
+
+		try {
+
+			OrderDTO orderDto = orderDomainService.findbyId(orderId);
+
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+
+				orderDto.setOrderStatus(OrderDBObject.OrderStatus.REJECTED.toString());
+				orderDto.setRejectedDateTime(Date.from(Instant.now()));
+				orderDto.setRejectedReason(rejectionReason);
+
+				orderDomainService.save(orderDto);
+
+				return ResponseEntity.ok("Order Rejected Successfully");
+
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+
+			// ??User has to be intimated regarding the rejectance of the order
+			// ??Refund has to be intitiated in case of successfull payment.
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while acccepting the order with orderId : " + orderId);
+			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as PREPARED.")
+	@PostMapping(path = "/orderPrepared/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public Object rejectOrder(@PathVariable String orderId) throws HHInternalException {
+
+		log.debug("Received a valid request to update the order status as prepared for orderId : " + orderId);
+
+		try {
+
+			OrderDTO orderDto = orderDomainService.findbyId(orderId);
+
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+
+				orderDto.setOrderStatus(OrderDBObject.OrderStatus.PREPARED.toString());
+				orderDto.setPreparedDateTime(Date.from(Instant.now()));
+
+				orderDomainService.save(orderDto);
+
+				return ResponseEntity.ok("Order Status updated Successfully");
+
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+
+			// ??User has to be intimated regarding the status of the order
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while updating the order status as prepared for orderId : " + orderId);
+			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as COMPLETED.")
+	@PostMapping(path = "/orderCompleted/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public Object orderCompleted(@PathVariable String orderId) throws HHInternalException {
+
+		log.debug("Received a valid request to mark the order status as completed for orderId : " + orderId);
+
+		try {
+
+			OrderDTO orderDto = orderDomainService.findbyId(orderId);
+
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+
+				orderDto.setOrderStatus(OrderDBObject.OrderStatus.COMPLETED.toString());
+				orderDto.setPreparedDateTime(Date.from(Instant.now()));
+
+				orderDomainService.save(orderDto);
+
+				return ResponseEntity.ok("Order completed Successfully");
+
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+
+			// ?? We can push the user the feedback form to get more details about his
+			// service.
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while updating the order status as completed for orderId : " + orderId);
+			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					e.getMessage());
+		}
+	}
+
+	/***
+	 * Only users who are business users and their business id matches the request
+	 * business id are eligible to update the order
+	 * 
+	 * @param businessId
+	 * @return
+	 */
+	private boolean isUserEligibleToUpdateOrder(String businessId) {
+
+		// Get the user from context and check whether the user belongs to same
+		// restraunt or not
+		User user = jwtUtils.getUserDetailsFromContext();
+
+		// Futher conditions like role should be added here
+		if (user.getBusinessId() != null && user.getBusinessId().equals(businessId)) {
+
+			return true;
+		} else {
+			return false;
+		}
+	}
+
+	private boolean validateOrderRequest(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject) {
+
+		double calculatedTotalCostWithoutDiscount = 0;
+		// Check whether the item id exists and the price matches
+		for (int i = 0; i < createOrderRequest.getItems().size(); i++) {
+
+			// Check whether the menu is valid
+			if (!isValidMenuId(createOrderRequest.getItems().get(i), businessObject.getMenuItems())) {
+
+				return false;
+			}
+
+			calculatedTotalCostWithoutDiscount = calculatedTotalCostWithoutDiscount
+					+ (createOrderRequest.getItems().get(i).getPricePerItem()
+							* createOrderRequest.getItems().get(i).getQuantity());
+		}
+		
+		//Total Cost check
+		if(calculatedTotalCostWithoutDiscount != createOrderRequest.getPrice()) {
+			
+			return false;
+		}
+		
+		//?Promocode validity check
+		
+		double finalCost = calculatedTotalCostWithoutDiscount - (calculatedTotalCostWithoutDiscount)*(createOrderRequest.getDiscount()/100);
+		
+		if(finalCost != createOrderRequest.getFinalPrice()) {
+			
+			return false;
+		}
+		
+		//If all the conditions are met
+		return true;
+	}
+
+	private boolean isValidMenuId(OrderItem orderItem, List<MenuItem> menuItems) {
+
+		boolean isValid = false;
+
+		for (int i = 0; i < menuItems.size(); i++) {
+
+			MenuItem menuItem = menuItems.get(i);
+			if (orderItem.getId().equals(menuItem.getId())) {
+
+				// Check the prices
+				if (menuItem.getPrice() == orderItem.getPricePerItem()) {
+
+					// Check the total price
+
+					if ((orderItem.getPricePerItem()) * (orderItem.getQuantity()) == orderItem.getPrice()) {
+
+						isValid = true;
+					}
+				}
+
+			}
+		}
+		return isValid;
+
+	}
+
+	private CreateOrderResponse tranformToCreateOrderResponse(OrderDTO orderDTO) {
+		CreateOrderResponse cor = new CreateOrderResponse();
+		cor.setBusinessId(orderDTO.getBusinessId());
+		cor.setBusinessName(orderDTO.getBusinessName());
+		cor.setCustomerId(orderDTO.getCustomerId());
+		cor.setCustomerName(orderDTO.getCustomerName());
+		cor.setItems(orderDTO.getItems());
+		cor.setCoupon(orderDTO.getCoupon());
+		cor.setPrice(orderDTO.getPrice());
+		cor.setDiscount(orderDTO.getDiscount());
+		cor.setFinalPrice(orderDTO.getFinalPrice());
+		cor.setOrderId(orderDTO.getOrderId());
+		cor.setPaymentId(orderDTO.getPaymentId());
+		return cor;
+
+	}
+
+	private OrderDTO transformToOrderDTO(CreateOrderRequest cor) {
+
+		OrderDTO orderDTO = new OrderDTO();
+		orderDTO.setBusinessId(cor.getBusinessId());
+		orderDTO.setBusinessName(cor.getBusinessName());
+		orderDTO.setCustomerId(cor.getCustomerId());
+		orderDTO.setCustomerName(cor.getCustomerName());
+		orderDTO.setItems(cor.getItems());
+		orderDTO.setCoupon(cor.getCoupon());
+		orderDTO.setPrice(cor.getPrice());
+		orderDTO.setDiscount(cor.getDiscount());
+		orderDTO.setFinalPrice(cor.getFinalPrice());
+
+		return orderDTO;
+	}
+
+}

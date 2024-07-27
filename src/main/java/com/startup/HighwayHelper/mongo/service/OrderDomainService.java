@@ -1,0 +1,173 @@
+package com.startup.HighwayHelper.mongo.service;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.startup.HighwayHelper.dto.OrderDTO;
+import com.startup.HighwayHelper.exception.HHDomainException;
+import com.startup.HighwayHelper.mongo.model.OrderDBObject;
+import com.startup.HighwayHelper.mongo.template.OrderTemplate;
+
+@Service
+public class OrderDomainService {
+
+	@Autowired
+	OrderTemplate orderTemplate;
+
+
+	public OrderDTO save(OrderDTO orderDTO) throws HHDomainException {
+
+		try {
+
+			return transformToOrderDTO(orderTemplate.save(transformToOrderDBObject(orderDTO)));
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
+
+	public OrderDTO findbyId(String orderId) throws HHDomainException {
+
+		try {
+
+			return transformToOrderDTO(orderTemplate.findbyId(orderId));
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+
+	}
+
+	public OrderDTO findbyPaymentId(String paymentId) throws HHDomainException {
+
+		try {
+
+			return transformToOrderDTO(orderTemplate.findbyPaymentId(paymentId));
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+
+	}
+
+
+	public List<OrderDTO> findAllbyCustomerID(String customerId) throws HHDomainException {
+
+		try {
+
+			List<OrderDTO> orderList = new ArrayList<>();
+			orderTemplate.findAllbyCustomerID(customerId).forEach((orderDBObj) -> {
+				orderList.add(transformToOrderDTO(orderDBObj));
+			});
+			return orderList;
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
+
+	public List<OrderDTO> findAllbyBusinessId(String businessId) throws HHDomainException {
+
+		try {
+
+			List<OrderDTO> orderList = new ArrayList<>();
+			orderTemplate.findAllbyBusinessId(businessId).forEach((orderDBObj) -> {
+				orderList.add(transformToOrderDTO(orderDBObj));
+			});
+			return orderList;
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
+	public List<OrderDTO> findNewOrdersByBusinessId(String businessId) throws HHDomainException{
+
+		try {
+
+			List<OrderDTO> orderList = new ArrayList<>();
+			orderTemplate.findNewOrdersByBusinessId(businessId).forEach((orderDBObj) -> {
+				orderList.add(transformToOrderDTO(orderDBObj));
+			});
+			return orderList;
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+
+	}
+
+	public OrderDTO findRunningOrderByCustomerID(String customerID) throws HHDomainException{
+
+		try {
+
+			return transformToOrderDTO(orderTemplate.findRunningOrderByCustomerID(customerID));
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
+
+
+	private OrderDTO transformToOrderDTO(OrderDBObject orderDBObject) {
+
+		OrderDTO orderDTO = new OrderDTO();
+		orderDTO.setAcceptedDateTime(orderDBObject.getAcceptedDateTime());
+		orderDTO.setBusinessId(orderDBObject.getBusinessId());
+		orderDTO.setBusinessName(orderDBObject.getBusinessName());
+		orderDTO.setCompletedDateTime(orderDBObject.getCompletedDateTime());
+		orderDTO.setCoupon(orderDBObject.getCoupon());
+		orderDTO.setCreatedDateTime(orderDBObject.getCreatedDateTime());
+		orderDTO.setCustomerId(orderDBObject.getCustomerId());
+		orderDTO.setCustomerName(orderDBObject.getCustomerName());
+		orderDTO.setDiscount(orderDBObject.getDiscount());
+		orderDTO.setFinalPrice(orderDBObject.getFinalPrice());
+		orderDTO.setItems(orderDBObject.getItems());
+		orderDTO.setOrderId(orderDBObject.getOrderId());
+		orderDTO.setOrderStatus(orderDBObject.getOrderStatus().toString());
+		orderDTO.setPaymentId(orderDBObject.getPaymentId());
+		orderDTO.setPaymentStatus(orderDBObject.getPaymentStatus().toString());
+		orderDTO.setPrice(orderDBObject.getPrice());
+		orderDTO.setRejectedDateTime(orderDBObject.getRejectedDateTime());
+		orderDTO.setRejectedReason(orderDBObject.getRejectedReason());
+		orderDTO.setPreparedDateTime(orderDBObject.getPreparedDateTime());
+		return orderDTO;
+	}
+
+	private OrderDBObject transformToOrderDBObject(OrderDTO orderDTO) {
+
+		OrderDBObject orderDBJ = new OrderDBObject();
+		orderDBJ.setAcceptedDateTime(orderDTO.getAcceptedDateTime());
+		orderDBJ.setBusinessId(orderDTO.getBusinessId());
+		orderDBJ.setBusinessName(orderDTO.getBusinessName());
+		orderDBJ.setCompletedDateTime(orderDTO.getCompletedDateTime());
+		orderDBJ.setCoupon(orderDTO.getCoupon());
+		orderDBJ.setCreatedDateTime(orderDTO.getCreatedDateTime());
+		orderDBJ.setCustomerId(orderDTO.getCustomerId());
+		orderDBJ.setCustomerName(orderDTO.getCustomerName());
+		orderDBJ.setDiscount(orderDTO.getDiscount());
+		orderDBJ.setFinalPrice(orderDTO.getFinalPrice());
+		orderDBJ.setItems(orderDTO.getItems());
+		orderDBJ.setOrderId(orderDTO.getOrderId());
+		orderDBJ.setOrderStatus(Enum.valueOf(OrderDBObject.OrderStatus.class, orderDTO.getOrderStatus()));
+		orderDBJ.setPaymentId(orderDTO.getPaymentId());
+		orderDBJ.setPaymentStatus(Enum.valueOf(OrderDBObject.PaymentStatus.class, orderDTO.getPaymentStatus()));
+		orderDBJ.setPrice(orderDTO.getPrice());
+		orderDBJ.setRejectedDateTime(orderDTO.getRejectedDateTime());
+		orderDBJ.setRejectedReason(orderDTO.getRejectedReason());
+		orderDBJ.setPreparedDateTime(orderDTO.getPreparedDateTime());
+		return orderDBJ;
+	}
+}

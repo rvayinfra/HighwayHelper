@@ -46,7 +46,7 @@ public class UserController {
 
 			// Update the password to encrypted the password
 			userSignUpRequest.setPassword(passwordEncoder.encode(userSignUpRequest.getPassword()));
-			userSignUpRequest.setRoles(Arrays.asList("USER"));
+			userSignUpRequest.setRoles(Arrays.asList("CUSTOMER"));
 
 			userDomainService.saveUser(userSignUpRequest);
 

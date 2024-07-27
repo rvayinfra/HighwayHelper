@@ -4,5 +4,7 @@ public enum Roles {
 	    ADMIN,
 	    SUPERUSER,
 	    RESTAURANT_MANAGER,
-	    RESTAURANT_OWNER
+	    RESTAURANT_OWNER,
+	    
+	    CUSTOMER //Corresponds to the user
 }

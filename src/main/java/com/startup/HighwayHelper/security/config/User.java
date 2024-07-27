@@ -6,4 +6,7 @@ import lombok.Data;
 public class User {
 
 	private String userName;
+	
+	//Will be populated only for business roles
+	private String businessId;
 }

@@ -14,6 +14,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
+import com.nimbusds.jose.shaded.gson.Gson;
+import com.startup.HighwayHelper.security.config.User;
+
 @Component
 public class JWTUtils {
 
@@ -40,13 +43,13 @@ public class JWTUtils {
 		return jwtEncoder.encode(JwtEncoderParameters.from(jwsHeader, claims)).getTokenValue();
 	}
 
-	public String getUserDetailsFromCContext() {
+	public User getUserDetailsFromContext() {
 
 		String userDetails = ((Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal())
 				.getClaim("userDetails");
 		
-		return userDetails;
-
+		Gson gson = new Gson();
+		return gson.fromJson(userDetails, User.class);
 	}
 	
 	/***

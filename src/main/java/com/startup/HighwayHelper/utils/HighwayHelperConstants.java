@@ -92,6 +92,11 @@ public class HighwayHelperConstants {
 	public static String HH_IMAGE_DELETED_SUCCESSFULLY_CODE = "27";
 	public static String HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE = "Image deleted successfully";
 	
+	public static String HH_ORDER_CREATED_SUCCESSFULLY_CODE = "28";
+	public static String HH_ORDER_CREATED_SUCCESSFULLY_MESSASGE = "Order created successfully";
+	
+	public static String HH_ORDER_CREATION_FAILED_CODE = "29";
+	public static String HH_ORDER_CREATION_FAILED_MESSASGE = "order creation failed";
 
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";

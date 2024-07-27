@@ -2,16 +2,12 @@ package com.startup.HighwayHelper.mongo.template;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
-
 import com.startup.HighwayHelper.exception.HHDomainException;
-import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
-import com.startup.HighwayHelper.security.config.User;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 
 @Component
