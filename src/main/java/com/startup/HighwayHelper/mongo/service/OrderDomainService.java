@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
 import com.startup.HighwayHelper.dto.OrderDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.OrderDBObject;
@@ -15,8 +14,7 @@ public class OrderDomainService {
 
 	@Autowired
 	OrderTemplate orderTemplate;
-
-
+	
 	public OrderDTO save(OrderDTO orderDTO) throws HHDomainException {
 
 		try {
@@ -123,6 +121,7 @@ public class OrderDomainService {
 
 	private OrderDTO transformToOrderDTO(OrderDBObject orderDBObject) {
 
+		if(orderDBObject==null) return null;
 		OrderDTO orderDTO = new OrderDTO();
 		orderDTO.setAcceptedDateTime(orderDBObject.getAcceptedDateTime());
 		orderDTO.setBusinessId(orderDBObject.getBusinessId());
@@ -143,6 +142,8 @@ public class OrderDomainService {
 		orderDTO.setRejectedDateTime(orderDBObject.getRejectedDateTime());
 		orderDTO.setRejectedReason(orderDBObject.getRejectedReason());
 		orderDTO.setPreparedDateTime(orderDBObject.getPreparedDateTime());
+		orderDTO.setVerifiedDateTime(orderDBObject.getVerifiedDateTime());
+		orderDTO.setVerificationCode(orderDBObject.getVerificationCode());
 		return orderDTO;
 	}
 
@@ -168,6 +169,8 @@ public class OrderDomainService {
 		orderDBJ.setRejectedDateTime(orderDTO.getRejectedDateTime());
 		orderDBJ.setRejectedReason(orderDTO.getRejectedReason());
 		orderDBJ.setPreparedDateTime(orderDTO.getPreparedDateTime());
+		orderDBJ.setVerificationCode(orderDTO.getVerificationCode());
+		orderDBJ.setVerifiedDateTime(orderDTO.getVerifiedDateTime());
 		return orderDBJ;
 	}
 }

@@ -3,6 +3,8 @@ package com.startup.HighwayHelper.controller;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Random;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -60,7 +62,7 @@ public class OrdersController {
 
 	@Autowired
 	OrderDomainService orderDomainService;
-	
+
 	@Autowired
 	BusinessDomainService businessDomainService;
 
@@ -72,23 +74,22 @@ public class OrdersController {
 	@PostMapping(path = "/createOrder", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public CreateOrderResponse createOrder(@RequestBody CreateOrderRequest createOrderRequest) {
 
-		
 		log.debug("Received a valid request to place order for user : " + createOrderRequest.getCustomerId());
 		CreateOrderResponse response = null;
 		try {
 
-			BusinessDBObject businessDBObject = businessDomainService.findBusinessbyId(createOrderRequest.getBusinessId());
-			
-			if(!validateOrderRequest(createOrderRequest, businessDBObject)) {
-				
+			BusinessDBObject businessDBObject = businessDomainService
+					.findBusinessbyId(createOrderRequest.getBusinessId());
+
+			if (!validateOrderRequest(createOrderRequest, businessDBObject)) {
+
 				response = new CreateOrderResponse();
 				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_CODE);
 				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 			}
-			
-			
+
 			// Create order with 3rd party API for the payment transaction ??Yet to be done
-			String paymentID = "XYZ";
+			String paymentID = getRandomAlfhaNumbericString();
 
 			// Save the order to DB
 			OrderDTO orderDto = transformToOrderDTO(createOrderRequest);
@@ -96,6 +97,7 @@ public class OrdersController {
 			orderDto.setOrderStatus(OrderDBObject.OrderStatus.CREATED.toString());
 			orderDto.setPaymentStatus(OrderDBObject.PaymentStatus.PENDING.toString());
 			orderDto.setCreatedDateTime(Date.from(Instant.now()));
+			orderDto.setVerificationCode(getRandomNumber());
 
 			// Order id would be populated here
 			orderDto = orderDomainService.save(orderDto);
@@ -168,6 +170,13 @@ public class OrdersController {
 
 				OrdersListResponse response = new OrdersListResponse();
 				response.setOrdersList(orderDomainService.findNewOrdersByBusinessId(businessId));
+				
+				//Remove verification code for orders in response as the restraunts should not view the code
+				if(response.getOrdersList() !=null) {
+					response.getOrdersList().forEach( order -> order.setVerificationCode(0));
+				}
+				
+				
 				return response;
 			} else {
 
@@ -178,8 +187,8 @@ public class OrdersController {
 		} catch (HHDomainException e) {
 
 			log.error("Exception occured while fetching new food orders for business Id : " + businessId);
-			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
-					e.getMessage());
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
 
@@ -194,7 +203,9 @@ public class OrdersController {
 
 			OrderDTO orderDto = orderDomainService.findbyId(orderId);
 
-			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId()) 
+					//Only a created order can be accepted
+					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.CREATED.toString())) {
 
 				orderDto.setOrderStatus(OrderDBObject.OrderStatus.ACCEPTED.toString());
 				orderDto.setAcceptedDateTime(Date.from(Instant.now()));
@@ -213,8 +224,8 @@ public class OrdersController {
 		} catch (HHDomainException e) {
 
 			log.error("Exception occured while acccepting the order with orderId : " + orderId);
-			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
-					e.getMessage());
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
 
@@ -230,7 +241,9 @@ public class OrdersController {
 
 			OrderDTO orderDto = orderDomainService.findbyId(orderId);
 
-			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())
+					//Only a created order can be rejected
+					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.CREATED.toString())) {
 
 				orderDto.setOrderStatus(OrderDBObject.OrderStatus.REJECTED.toString());
 				orderDto.setRejectedDateTime(Date.from(Instant.now()));
@@ -252,8 +265,8 @@ public class OrdersController {
 		} catch (HHDomainException e) {
 
 			log.error("Exception occured while acccepting the order with orderId : " + orderId);
-			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
-					e.getMessage());
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
 
@@ -268,7 +281,9 @@ public class OrdersController {
 
 			OrderDTO orderDto = orderDomainService.findbyId(orderId);
 
-			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())
+					//Only an accepted order can be marked as order prepared
+					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.ACCEPTED.toString())) {
 
 				orderDto.setOrderStatus(OrderDBObject.OrderStatus.PREPARED.toString());
 				orderDto.setPreparedDateTime(Date.from(Instant.now()));
@@ -288,8 +303,49 @@ public class OrdersController {
 		} catch (HHDomainException e) {
 
 			log.error("Exception occured while updating the order status as prepared for orderId : " + orderId);
-			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
-					e.getMessage());
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
+	
+	
+	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@Operation(summary = "Should be called to verify an order by restraunt manager.")
+	@PostMapping(path = "/verifyOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public Object verifyOrder(@PathVariable String orderId, @RequestParam(name = "verificationCode") int verificationCode) throws HHInternalException {
+
+		log.debug("Received a valid request to verify the order bearing orderId : " + orderId);
+
+		try {
+
+			OrderDTO orderDto = orderDomainService.findbyId(orderId);
+
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())
+					//Only a prepared order can be verified
+					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.PREPARED.toString())
+					//Verification Code should match
+					&& orderDto.getVerificationCode() == verificationCode) {
+
+				orderDto.setOrderStatus(OrderDBObject.OrderStatus.VERIFIED.toString());
+				orderDto.setVerifiedDateTime(Date.from(Instant.now()));
+
+				orderDomainService.save(orderDto);
+
+				return ResponseEntity.ok("Order verified Successfully");
+
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+
+			// ??User has to be intimated regarding the status of the order
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while updating the order status as prepared for orderId : " + orderId);
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
 
@@ -304,7 +360,9 @@ public class OrdersController {
 
 			OrderDTO orderDto = orderDomainService.findbyId(orderId);
 
-			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())) {
+			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())
+					//Only a verified order can be marked as completed
+					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.VERIFIED.toString())) {
 
 				orderDto.setOrderStatus(OrderDBObject.OrderStatus.COMPLETED.toString());
 				orderDto.setPreparedDateTime(Date.from(Instant.now()));
@@ -325,8 +383,8 @@ public class OrdersController {
 		} catch (HHDomainException e) {
 
 			log.error("Exception occured while updating the order status as completed for orderId : " + orderId);
-			throw new HHInternalException(e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE,
-					e.getMessage());
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
 
@@ -352,6 +410,41 @@ public class OrdersController {
 		}
 	}
 
+	/***
+	 * Returns a random generated string
+	 * 
+	 * @return
+	 */
+	private String getRandomAlfhaNumbericString() {
+
+		String upperAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+		String lowerAlphabet = "abcdefghijklmnopqrstuvwxyz";
+		String numbers = "0123456789";
+		String alphaNumeric = upperAlphabet + lowerAlphabet + numbers;
+		StringBuilder sb = new StringBuilder();
+		Random random = new Random();
+		int length = 10;
+		for (int i = 0; i < length; i++) {
+			int index = random.nextInt(alphaNumeric.length());
+			char randomChar = alphaNumeric.charAt(index);
+			sb.append(randomChar);
+		}
+		return sb.toString();
+	}
+	
+	/***
+	 * Returns a random 4 digit number
+	 * @param length
+	 * @return
+	 */
+	private int getRandomNumber() {
+		
+		//Should be replaced with a more logical approach of random number generation
+		Random random = new Random();
+		return random.nextInt(9999);
+		
+	}
+
 	private boolean validateOrderRequest(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject) {
 
 		double calculatedTotalCostWithoutDiscount = 0;
@@ -368,23 +461,24 @@ public class OrdersController {
 					+ (createOrderRequest.getItems().get(i).getPricePerItem()
 							* createOrderRequest.getItems().get(i).getQuantity());
 		}
-		
-		//Total Cost check
-		if(calculatedTotalCostWithoutDiscount != createOrderRequest.getPrice()) {
-			
+
+		// Total Cost check
+		if (calculatedTotalCostWithoutDiscount != createOrderRequest.getPrice()) {
+
 			return false;
 		}
-		
-		//?Promocode validity check
-		
-		double finalCost = calculatedTotalCostWithoutDiscount - (calculatedTotalCostWithoutDiscount)*(createOrderRequest.getDiscount()/100);
-		
-		if(finalCost != createOrderRequest.getFinalPrice()) {
-			
+
+		// ?Promocode validity check
+
+		double finalCost = calculatedTotalCostWithoutDiscount
+				- (calculatedTotalCostWithoutDiscount) * (createOrderRequest.getDiscount() / 100);
+
+		if (finalCost != createOrderRequest.getFinalPrice()) {
+
 			return false;
 		}
-		
-		//If all the conditions are met
+
+		// If all the conditions are met
 		return true;
 	}
 
@@ -427,6 +521,7 @@ public class OrdersController {
 		cor.setFinalPrice(orderDTO.getFinalPrice());
 		cor.setOrderId(orderDTO.getOrderId());
 		cor.setPaymentId(orderDTO.getPaymentId());
+		cor.setVerificationCode(orderDTO.getVerificationCode());
 		return cor;
 
 	}

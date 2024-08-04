@@ -34,5 +34,7 @@ public class CreateOrderResponse {
 	private double discount;
 
 	private double finalPrice;
+	
+	private int verificationCode;
 
 }

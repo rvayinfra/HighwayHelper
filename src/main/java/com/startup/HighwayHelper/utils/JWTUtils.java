@@ -62,6 +62,17 @@ public class JWTUtils {
 
 	}
 	
+	
+	/***
+	 * Returns true if the user in the session is "Customer"
+	 * @return
+	 */
+	public Boolean isCustomer() {
+
+		return isScopePresent(Roles.CUSTOMER.name());
+
+	}
+	
 	private Boolean isScopePresent(String scope) {
 		
 		List<String> scopes = ((Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal())

@@ -26,6 +26,8 @@ public class OrderDBObject {
 	
 	private String businessName;
 	
+	private Integer verificationCode;
+	
 	private List<OrderItem> items;
 	
 	private PaymentStatus paymentStatus;
@@ -48,6 +50,8 @@ public class OrderDBObject {
 	
 	private Date preparedDateTime;
 	
+	private Date verifiedDateTime;
+	
 	private String rejectedReason;
 	
 	private Date completedDateTime;
@@ -57,6 +61,7 @@ public class OrderDBObject {
 	    ACCEPTED,//Corresponds to acceptance by restraunt
 	    REJECTED,//Corresponds to rejectance by restraunt
 	    PREPARED,//Corresponds to prepared status from restraunt
+	    VERIFIED,//Corresponds to order being verified i.e Restraunt has authenticated the customer for his order
 	    COMPLETED //Corresponds to completion of order i.e food is served to the customer
 	}
 	

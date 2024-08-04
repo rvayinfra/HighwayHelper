@@ -20,6 +20,8 @@ public class OrderDTO {
 	
 	private String businessName;
 	
+	private Integer verificationCode;
+	
 	private List<OrderItem> items;
 	
 	private String paymentStatus;
@@ -39,6 +41,8 @@ public class OrderDTO {
 	private Date acceptedDateTime;
 	
 	private Date preparedDateTime;
+	
+	private Date verifiedDateTime;
 	
 	private Date rejectedDateTime;
 	
