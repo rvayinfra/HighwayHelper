@@ -14,6 +14,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.channel.ChannelProcessingFilter;
 
+import com.startup.HighwayHelper.utils.Roles;
+
 @Configuration
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityFilterConfiguration {
@@ -27,7 +29,10 @@ public class SecurityFilterConfiguration {
 	@Autowired
 	JwtDecoder jwtDecoder;
 
-	private static final String[] AUTH_WHITELIST = { "/login", "/user/signup","/pdf/*"
+	private static final String[] AUTH_WHITELIST = { "/login", 
+			"/customer/signup", "/customer/validateOtp","/customer/fetchToken",
+			"/customer/login",
+			"/pdf/*"
 			,"/swagger-ui*","/swagger-ui/**","/v3/api-docs/**","/swagger-resources/**","/swagger-resources",
 			"/isUserNameAvailable" , "/updatePassword" };
 
@@ -38,7 +43,7 @@ public class SecurityFilterConfiguration {
 
 		return http
 				.authorizeHttpRequests((authorizehttpRequests) -> authorizehttpRequests.requestMatchers(AUTH_WHITELIST)
-						.permitAll().requestMatchers(AUTH_USER).hasAuthority("SCOPE_USER").anyRequest().authenticated())
+						.permitAll().requestMatchers(AUTH_USER).hasAuthority(Roles.CUSTOMER.toString()).anyRequest().authenticated())
 				.addFilterBefore(customCorsFilter, ChannelProcessingFilter.class)
 				.sessionManagement((session) -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.csrf((httpSecurity) -> httpSecurity.disable()).httpBasic(httpBasic -> httpBasic.disable())

@@ -1,0 +1,210 @@
+package com.startup.HighwayHelper.controller;
+
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import com.startup.HighwayHelper.dto.BusinessDTO;
+import com.startup.HighwayHelper.exception.HHDomainException;
+import com.startup.HighwayHelper.exception.UserSignUpException;
+import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
+import com.startup.HighwayHelper.mongo.model.Polygon;
+import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
+import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
+import com.startup.HighwayHelper.request.CustomerSignUpRequest;
+import com.startup.HighwayHelper.response.BusinessListResponse;
+import com.startup.HighwayHelper.response.CustomerSignInResponse;
+import com.startup.HighwayHelper.response.CustomerSignUpResponse;
+import com.startup.HighwayHelper.service.CustomerAuthService;
+import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.Roles;
+import com.startup.HighwayHelper.validator.PhoneNumber;
+
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+
+@RestController
+@RequestMapping("/customer")
+@Slf4j
+public class CustomerController {
+
+	@Autowired
+	CustomerDomainService customerDomainService;
+	
+	@Autowired
+	CustomerAuthService customerAuthService;
+	
+	@Autowired
+	BusinessDomainService businessDomainService;
+
+	@Operation(summary = "Should be called to create a customer. This api would trigger an otp which has to be validated in consequtive call  to validate otp api")
+	@PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public CustomerSignUpResponse addUser(@RequestBody @Valid CustomerSignUpRequest customerSignUpRequest)
+			throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request for cusstomer signup with mobile number: "
+				+ customerSignUpRequest.getMobileNumber());
+
+		CustomerDBObject cd = null;
+		// Create a random device id for the device
+		String deviceId = UUID.randomUUID().toString();
+
+		try {
+
+			// Adding the role as customer in the database
+			customerSignUpRequest.setRoles(Arrays.asList(Roles.CUSTOMER.toString()));
+			customerSignUpRequest.setDeviceId(deviceId);
+			cd = customerDomainService.saveCustomer(customerSignUpRequest);
+
+			log.debug("Customer saved successfully, Customer :" + customerSignUpRequest);
+
+			// ?? Twilio call to send OTP.May be the id returned from twilio should be
+			// stored in a seperate collection with user id and device id
+
+		} catch (HHDomainException e) {
+
+			if (e.getCode().equals(HighwayHelperConstants.MOBILE_NUMBER_ALREADY_EXISTS_CODE)) {
+				throw new UserSignUpException(e.getCode(), e.getMessage());
+			} else {
+				throw new HHDomainException(e.getCode(), e.getMessage());
+			}
+
+		}
+		CustomerSignUpResponse response = new CustomerSignUpResponse(HighwayHelperConstants.OTP_SEND_SUCCESSFULLY_CODE,
+				HighwayHelperConstants.OTP_SEND_SUCCESSFULLY_CODE_MESSAGE);
+		response.setUserId(cd.getId());
+		response.setDeviceId(deviceId);
+		return response;
+	}
+	
+	@GetMapping(path = "/login" , consumes =  MediaType.APPLICATION_JSON_VALUE , produces = MediaType.APPLICATION_JSON_VALUE)
+	public CustomerSignInResponse login(@RequestParam @PhoneNumber BigInteger mobileNumber) throws UserSignUpException, HHDomainException {
+		
+		log.debug("Received a valid request for customer signin with mobile number: "
+				+ mobileNumber);
+		
+		CustomerDBObject cd = null;
+		
+		try {
+
+			cd = customerDomainService.findByMobileNumber(mobileNumber);
+			
+			// ?? Twilio call to send OTP.May be the id returned from twilio should be
+			// stored in a seperate collection with user id and device id
+
+		} catch (HHDomainException e) {
+
+			if (e.getCode().equals(HighwayHelperConstants.CUSTOMER_NOT_FOUND_CODE)) {
+				throw new UserSignUpException(e.getCode(), e.getMessage());
+			} else {
+				throw new HHDomainException(e.getCode(), e.getMessage());
+			}
+
+		}
+		CustomerSignInResponse response = new CustomerSignInResponse(HighwayHelperConstants.OTP_SEND_SUCCESSFULLY_CODE,
+				HighwayHelperConstants.OTP_SEND_SUCCESSFULLY_CODE_MESSAGE);
+		response.setUserId(cd.getId());
+		response.setDeviceId(cd.getDeviceId());
+		
+		return response;
+	}
+
+	@Operation(summary = "Should be called to validate the otp which is sent over message")
+	@PostMapping(path = "/validateOtp", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public CustomerSignUpResponse validateOtp(@RequestParam String userId, @RequestParam String otp) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request for verify otp for user ID : " + userId);
+
+		CustomerDBObject cd = null;
+		CustomerSignUpResponse response = new CustomerSignUpResponse();
+
+		try {
+
+			// Fetch the user details with the id
+			cd = customerDomainService.findCustomerById(userId);
+
+			//?? Fetch the collection which stores the otp id along with the user id
+
+			//?? Invoke twilio to validate whether the otp sent is valid
+			if (validateOtpWithTwilio(otp, otp)) {
+
+				response.setCode(HighwayHelperConstants.OTP_VERIFIED_SUCCESSFULLY_CODE);
+				response.setMessage(HighwayHelperConstants.OTP_VERIFIED_SUCCESSFULLY_CODE_MESSAGE);
+				
+				//Update the status of otp verified as true
+				cd.setMobileNumberVerified(Boolean.TRUE);
+				customerDomainService.updateCustomer(cd);
+				
+			} else {
+
+				response.setCode(HighwayHelperConstants.OTP_VERIFICATION_FAILED_CODE);
+				response.setMessage(HighwayHelperConstants.OTP_VERIFICATION_FAILED_MESSAGE);
+			}
+
+		} catch (HHDomainException e) {
+
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+		response.setUserId(cd.getId());
+		response.setDeviceId(cd.getDeviceId());
+		return response;
+	}
+	
+	@GetMapping(path = "/fetchToken" , consumes =  MediaType.APPLICATION_JSON_VALUE , produces = MediaType.APPLICATION_JSON_VALUE)
+	public Object login(@RequestParam String userId, @RequestParam String deviceId) {
+
+		return customerAuthService.processLogin(userId,deviceId);
+	}
+
+	@GetMapping(path = "/getBusinessList")
+	public BusinessListResponse getBusinessListByLocation(@RequestParam(name = "latitude") double latitude,
+			@RequestParam(name = "longitude") double longitude) throws HHDomainException {
+		List<BusinessDTO> businessDTOList = new ArrayList<>();
+		try {
+			businessDTOList = businessDomainService.findNearByBusinessesByLocation(longitude, latitude);
+
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while getting businessList for latitude :  " + latitude + " longitude : "
+					+ longitude + "with message " + e.getMessage());
+			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessDTOList);
+		}
+
+	}
+
+	@GetMapping(path = "/getBusinessListWithinShape")
+	public BusinessListResponse getBusinessListWithInShape(@RequestBody Polygon locations) throws HHDomainException {
+		List<BusinessDTO> businessDTOList = new ArrayList<>();
+
+		try {
+			businessDTOList = businessDomainService.findBusinessesWithinShape(locations.getLocations());
+
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while getting businessList for locations :  " + locations + "with message "
+					+ e.getMessage());
+			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessDTOList);
+		}
+
+	}
+
+	
+	private boolean validateOtpWithTwilio(String otpId, String otp) {
+
+		// ?? This has to be replaced with the real logic of twilio call for otp
+		// verification
+		return true;
+	}
+}

@@ -21,7 +21,9 @@ public class PastDateStringValidator implements ConstraintValidator<PastDateStri
 	public boolean isValid(String value, ConstraintValidatorContext context) {
 
 		if(value == null) {
-			return false;
+			//Passing the validation if the value is not supplied. 
+			//Should check this scenario with @NonNull or @NonBlank
+			return true;
 		}
 
 		try {

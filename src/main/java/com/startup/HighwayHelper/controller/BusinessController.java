@@ -47,7 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @Slf4j
-@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER')")
+@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 public class BusinessController {
 
 	@Autowired

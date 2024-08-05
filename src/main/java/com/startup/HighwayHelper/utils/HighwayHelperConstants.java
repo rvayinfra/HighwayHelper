@@ -5,39 +5,38 @@ import java.util.List;
 
 public class HighwayHelperConstants {
 
-	//Internal server error
+	// Internal server error
 	public static String INTERNAL_ERROR_CODE = "01";
 	public static String INTERNAL_ERROR_MESSAGE = "Internal Server Error";
 
-	//Username not found
+	// Username not found
 	public static String USERNAME_NOT_FOUND_CODE = "02";
 	public static String USERNAME_NOT_FOUND_MESSAGE = "UserName not found in our records";
 
-	//Username already exists
+	// Username already exists
 	public static String USERNAME_ALREADY_EXISTS_CODE = "03";
 	public static String USERNAME_ALREADY_EXISTS_MESSAGE = "Username already present in the records, Kindly try with another username";
 
-	//Input validations error
+	// Input validations error
 	public static String HH_DETAILS_VALIDATIONS_CODE = "04";
 
-	//User Signup 
+	// User Signup
 	public static String HH_USER_SIGNUP_SUCCESSFUL_CODE = "05";
 	public static String HH_USER_SIGNUP_SUCCESSFUL_MESSAGE = "User Added Successfully";
 
-	//Get HH
-	public static String HH_GETUSER_SUCCESSFULL_CODE="06";
+	// Get HH
+	public static String HH_GETUSER_SUCCESSFULL_CODE = "06";
 	public static String HH_GETUSER_SUCCESSFULL_MESSAGE = "User Retrieved Successfully";
 
-	//login 
-	public static String HH_LOGIN_SUCCESSFULL_CODE="07";
+	// login
+	public static String HH_LOGIN_SUCCESSFULL_CODE = "07";
 	public static String HH_LOGIN_SUCCESSFULL_MESSAGE = "User Logged Successfully";
 
-	public static String HH_LOGIN_INVALIDUSER_CODE="08";
+	public static String HH_LOGIN_INVALIDUSER_CODE = "08";
 	public static String HH_LOGIN_INVALIDUSER_MESSAGE = "User Name is invalid. Kindly check the username and retry";
 
-	public static String HH_LOGIN_INVALID_CODE="09";
+	public static String HH_LOGIN_INVALID_CODE = "09";
 	public static String HH_LOGIN_INVALID_MESSAGE = "User Name or Password is invalid. Kindly check the password and retry";
-
 
 	public static String HH_AUTHENTICATION_ERROR_CODE = "10";
 	public static String HH_AUTHENTICATION_ERROR_INVALIDJWT = "Invalid JWT Token supplied";
@@ -54,7 +53,7 @@ public class HighwayHelperConstants {
 
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_CODE = "14";
 	public static String HH_RESTRAUNT_ONBOARD_APPROVED_MESSAGE = "Business onboard successfull. Kindly proceed with services inclusion.";
-	
+
 	public static String HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_CODE = "24";
 	public static String HH_RESTRAUNT_ONBOARD_SECOND_LEVEL_APPROVED_MESSAGE = "Business Level check Completed.It is ready to display";
 
@@ -79,24 +78,42 @@ public class HighwayHelperConstants {
 	public static String HH_RESTRAUNT_ONBOARD_REJECTED_CODE = "21";
 	public static String HH_RESTRAUNT_ONBOARD_REJECTED_MESSAGE = "Business onboard REJECTED. Please contact support for further queries.";
 
-	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_CODE = "22"; 
+	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_CODE = "22";
 	public static String HH_PASSWORD_CHANGE_SUCCESSFUL_MESSAGE = "Password Updated Successfully.";
-	
+
 	public static String HH_BUSINESS_INELIGBLE_FOR_APPROVAL_CODE = "26";
 	public static String HH_BUSINESS_INELIGBLE_FOR_APPROVAL_MESSAGE = "Business is ineligible for the approval. Kindly reach Adminstration office.";
-	
+
 	public static String HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_CODE = "23";
 	public static String HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE = "Business is ineligible for the second level approval. Kindly check the menu item details.";
-	
-	
+
 	public static String HH_IMAGE_DELETED_SUCCESSFULLY_CODE = "27";
 	public static String HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE = "Image deleted successfully";
-	
+
 	public static String HH_ORDER_CREATED_SUCCESSFULLY_CODE = "28";
 	public static String HH_ORDER_CREATED_SUCCESSFULLY_MESSASGE = "Order created successfully";
-	
+
 	public static String HH_ORDER_CREATION_FAILED_CODE = "29";
 	public static String HH_ORDER_CREATION_FAILED_MESSASGE = "order creation failed";
+
+	public static String MOBILE_NUMBER_ALREADY_EXISTS_CODE = "30";
+	public static String MOBILE_NUMBER_ALREADY_EXISTS_MESSAGE = "Mobile number already exists in the system. Try logging in with the mobile number";
+
+	// Customer not found
+	public static String CUSTOMER_NOT_FOUND_CODE = "31";
+	public static String CUSTOMER_NOT_FOUND_MESSAGE = "Customer not found in the records.";
+
+	// OTP SENT SUCCESSFULLY
+	public static String OTP_SEND_SUCCESSFULLY_CODE = "32";
+	public static String OTP_SEND_SUCCESSFULLY_CODE_MESSAGE = "OTP Sent successfully.Kindly verify";
+
+	// OTP SENT SUCCESSFULLY
+	public static String OTP_VERIFIED_SUCCESSFULLY_CODE = "33";
+	public static String OTP_VERIFIED_SUCCESSFULLY_CODE_MESSAGE = "OTP verified successfully.";
+
+	// OTP SENT SUCCESSFULLY
+	public static String OTP_VERIFICATION_FAILED_CODE = "34";
+	public static String OTP_VERIFICATION_FAILED_MESSAGE = "OTP verification failed. Kindly enter valid otp";
 
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";
@@ -107,12 +124,12 @@ public class HighwayHelperConstants {
 
 	public static String HH_HTTP_SUCCESS_CODE = "200";
 	public static String HH_HTTP_SUCCESS_MESSAGE = "SUCCESS";
-	//Internal server error
+	// Internal server error
 	public static String INVALID_DATA_ERROR_CODE = "400";
 	public static String INVALID_DATA_ERROR_MESSAGE = "Invalid data or bad request";
 
-
-	//User String.format() to fill the %s with the business id so that the certificates are seggrated
+	// User String.format() to fill the %s with the business id so that the
+	// certificates are seggrated
 	public static String BUSINESS_CERTIFCATES_FILEPATH_PATTERN = "/Documents/%s/Certificates/";
 	public static String BUSINESS_IMAGES_FILEPATH_PATTERN = "/Documents/%s/images/";
 	public static String BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN = "/Documents/%s/%s/images";
@@ -120,14 +137,11 @@ public class HighwayHelperConstants {
 	public static List<String> FILES_REQUIRED_BY_BUSINESS = Arrays.asList("FoodLicenseCerficate", "GSTCerficate",
 			"TradeLicenseCertificate", "WaterLicenseCertificate", "PestControlCertificate");
 
-	
 	public static final String HH_PASSWORD_REGEX_PATTERN = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=])(?=\\S+$).{8,}$";
 
-	//Business Status
+	// Business Status
 	public static String APPROVED = "APPROVED";
 	public static String PENDING = "PENDING";
 	public static String REJECTED = "REJECTED";
 
-
 }
-

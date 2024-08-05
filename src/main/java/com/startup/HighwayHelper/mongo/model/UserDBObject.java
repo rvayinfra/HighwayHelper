@@ -6,7 +6,15 @@ import java.util.List;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.Data;
-
+/***
+ * Collection will hold the details of all business users i.e <br/>
+ * 1. Restaurant owners<br/>
+ * 2. Restaurant managers<br/>
+ * 3. Admins<br/>
+ * 4. Super Users <br/>
+ * @author saiteja
+ *
+ */
 @Data
 @Document(collection = "User")
 public class UserDBObject {

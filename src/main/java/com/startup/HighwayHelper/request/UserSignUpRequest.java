@@ -42,6 +42,7 @@ public class UserSignUpRequest {
 	
 	private String lastName;
 
+	@NotNull(message ="Mobile number should not be null or empty")
 	@PhoneNumber(message = "Provided mobile number is invalid")
 	private BigInteger mobileNumber;
 	

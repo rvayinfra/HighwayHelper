@@ -20,7 +20,9 @@ public class PhoneNumberValidator implements ConstraintValidator<PhoneNumber, Bi
 	public boolean isValid(BigInteger value, ConstraintValidatorContext context) {
 		
 		if(value == null) {
-			return false;
+			//Passing the validation if the value is not supplied. 
+			//Should check this scenario with @NonNull or @NonBlank
+			return true;
 		}
 		
 		Pattern pattern = Pattern.compile(HH_MOBILE_NUMBER_REGEX_PATTERN);

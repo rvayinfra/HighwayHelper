@@ -159,7 +159,7 @@ public class OrdersController {
 
 	@Operation(summary = "Returns orders in the system for the requested restraunt which are in created status")
 	@GetMapping(path = "/fetchNewOrders/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	public OrdersListResponse getNewFoodOrders(@PathVariable String businessId) throws HHInternalException {
 
 		log.debug("Received a valid request to fetch new food orders for business Id : " + businessId);
@@ -192,7 +192,7 @@ public class OrdersController {
 		}
 	}
 
-	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to accept an order by the restraunt providing order id")
 	@PostMapping(path = "/acceptOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object acceptOrder(@PathVariable String orderId) throws HHInternalException {
@@ -229,7 +229,7 @@ public class OrdersController {
 		}
 	}
 
-	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to reject an order by the restraunt providing order id")
 	@PostMapping(path = "/rejectOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object rejectOrder(@PathVariable String orderId,
@@ -270,7 +270,7 @@ public class OrdersController {
 		}
 	}
 
-	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as PREPARED.")
 	@PostMapping(path = "/orderPrepared/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object rejectOrder(@PathVariable String orderId) throws HHInternalException {
@@ -309,7 +309,7 @@ public class OrdersController {
 	}
 	
 	
-	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to verify an order by restraunt manager.")
 	@PostMapping(path = "/verifyOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object verifyOrder(@PathVariable String orderId, @RequestParam(name = "verificationCode") int verificationCode) throws HHInternalException {
@@ -349,7 +349,7 @@ public class OrdersController {
 		}
 	}
 
-	@PreAuthorize("hasAuthority('SCOPE_RESTAURANT_MANAGER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as COMPLETED.")
 	@PostMapping(path = "/orderCompleted/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object orderCompleted(@PathVariable String orderId) throws HHInternalException {

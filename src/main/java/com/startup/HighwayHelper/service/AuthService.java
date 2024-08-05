@@ -2,17 +2,15 @@ package com.startup.HighwayHelper.service;
 
 import java.util.List;
 import java.util.stream.Collectors;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.stereotype.Service;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.startup.HighwayHelper.request.LoginRequest;
 import com.startup.HighwayHelper.response.LoginResponse;
 import com.startup.HighwayHelper.security.config.HHAuthenticationToken;
 import com.startup.HighwayHelper.security.config.User;
+import com.startup.HighwayHelper.security.config.UserDetailsAuthenticationProvider;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
 
@@ -23,7 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 public class AuthService {
 
 	@Autowired
-	AuthenticationProvider authProvider;
+	UserDetailsAuthenticationProvider authProvider;
 	
 	@Autowired
 	JWTUtils jwtUtils;
