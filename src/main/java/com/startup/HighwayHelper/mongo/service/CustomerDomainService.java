@@ -1,6 +1,8 @@
 package com.startup.HighwayHelper.mongo.service;
 
 import java.math.BigInteger;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.startup.HighwayHelper.exception.HHDomainException;
@@ -68,6 +70,18 @@ public class CustomerDomainService {
 		try {
 
 			return customerTemplate.findbyDeviceId(deviceId);
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+	
+	public List<CustomerDBObject> findAll() throws HHDomainException {
+
+		try {
+
+			return customerTemplate.findAll();
 
 		} catch (HHDomainException e) {
 

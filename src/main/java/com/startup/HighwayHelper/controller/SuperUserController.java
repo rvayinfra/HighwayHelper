@@ -3,7 +3,6 @@ package com.startup.HighwayHelper.controller;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,17 +12,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
+import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
+import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
 import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.UserSignUpRequest;
 import com.startup.HighwayHelper.response.BusinessUserListResponse;
 import com.startup.HighwayHelper.response.UserSignUpResponse;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.Roles;
-
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -85,6 +84,26 @@ public class SuperUserController {
 			log.error("Exception occured while getting businessUserList with message " + e.getMessage());
 			return new BusinessUserListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessUsersList);
 		}
+
+	}
+	
+	
+	@Autowired
+	CustomerDomainService customerDomainService;
+	
+	@GetMapping(path = "/getCustomersList")
+	public List<CustomerDBObject> getCustomersList() throws HHDomainException {
+		List<CustomerDBObject> customersList = new ArrayList<>();
+		try {
+			
+			customersList = customerDomainService.findAll();
+			
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while getting customer list with message " + e.getMessage());
+			return new ArrayList<>();
+		}
+		return customersList;
 
 	}
 	

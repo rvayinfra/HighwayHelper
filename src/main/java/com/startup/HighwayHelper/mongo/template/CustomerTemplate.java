@@ -1,6 +1,8 @@
 package com.startup.HighwayHelper.mongo.template;
 
 import java.math.BigInteger;
+import java.util.List;
+
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -87,5 +89,18 @@ public class CustomerTemplate extends AbstractMongoTemplate {
 					HighwayHelperConstants.CUSTOMER_NOT_FOUND_MESSAGE);
 		}
 		return CustomerDBObject;
+	}
+	
+	public List<CustomerDBObject> findAll() throws HHDomainException {
+		List<CustomerDBObject> customerDBObjectList = null;
+		try {
+			customerDBObjectList = mongoOps().findAll(CustomerDBObject.class);
+
+		} catch (Exception e) {
+
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+		return customerDBObjectList;
 	}
 }
