@@ -2,11 +2,13 @@ package com.startup.HighwayHelper.response;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.startup.HighwayHelper.mongo.model.OrderItem;
 
 import lombok.Data;
 
 @Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class CreateOrderResponse {
 	
 	private String code;

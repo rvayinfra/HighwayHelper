@@ -86,6 +86,8 @@ public class OrdersController {
 				response = new CreateOrderResponse();
 				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_CODE);
 				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+				//Reject the request
+				return response;
 			}
 
 			// Create order with 3rd party API for the payment transaction ??Yet to be done
