@@ -121,7 +121,7 @@ public class OrdersController {
 
 	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
 	@Operation(summary = "Should be called to update the payment status at the server side with payment id created from createOrder API")
-	@PostMapping(path = "/updatePaymentStatus/{paymentId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(path = "/updatePaymentStatus/{paymentId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object updatePaymentStatus(@PathVariable String paymentId,
 			@RequestParam(name = "isPaymentSuccessfull") Boolean isPaymentSuccessfull) {
 
@@ -196,7 +196,7 @@ public class OrdersController {
 
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to accept an order by the restraunt providing order id")
-	@PostMapping(path = "/acceptOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(path = "/acceptOrder/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object acceptOrder(@PathVariable String orderId) throws HHInternalException {
 
 		log.debug("Received a valid request to acccept the order with orderId : " + orderId);
@@ -233,7 +233,7 @@ public class OrdersController {
 
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to reject an order by the restraunt providing order id")
-	@PostMapping(path = "/rejectOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(path = "/rejectOrder/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object rejectOrder(@PathVariable String orderId,
 			@RequestHeader(name = "rejectionReason") String rejectionReason) throws HHInternalException {
 
@@ -274,7 +274,7 @@ public class OrdersController {
 
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as PREPARED.")
-	@PostMapping(path = "/orderPrepared/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(path = "/orderPrepared/{orderId}",produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object rejectOrder(@PathVariable String orderId) throws HHInternalException {
 
 		log.debug("Received a valid request to update the order status as prepared for orderId : " + orderId);
@@ -313,7 +313,7 @@ public class OrdersController {
 	
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to verify an order by restraunt manager.")
-	@PostMapping(path = "/verifyOrder/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(path = "/verifyOrder/{orderId}",produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object verifyOrder(@PathVariable String orderId, @RequestParam(name = "verificationCode") int verificationCode) throws HHInternalException {
 
 		log.debug("Received a valid request to verify the order bearing orderId : " + orderId);
@@ -324,9 +324,14 @@ public class OrdersController {
 
 			if (isUserEligibleToUpdateOrder(orderDto.getBusinessId())
 					//Only a prepared order can be verified
-					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.PREPARED.toString())
-					//Verification Code should match
-					&& orderDto.getVerificationCode() == verificationCode) {
+					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.PREPARED.toString())) {
+				
+				
+				//Verification Code should match
+				if(orderDto.getVerificationCode() != verificationCode) {
+					throw new HHDomainException(HighwayHelperConstants.OTP_VERIFICATION_FAILED_CODE,
+							HighwayHelperConstants.OTP_VERIFICATION_FAILED_MESSAGE);
+				}
 
 				orderDto.setOrderStatus(OrderDBObject.OrderStatus.VERIFIED.toString());
 				orderDto.setVerifiedDateTime(Date.from(Instant.now()));
@@ -353,7 +358,7 @@ public class OrdersController {
 
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as COMPLETED.")
-	@PostMapping(path = "/orderCompleted/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(path = "/orderCompleted/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object orderCompleted(@PathVariable String orderId) throws HHInternalException {
 
 		log.debug("Received a valid request to mark the order status as completed for orderId : " + orderId);
