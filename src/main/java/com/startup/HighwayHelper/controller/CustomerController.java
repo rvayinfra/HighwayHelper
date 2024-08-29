@@ -16,8 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
+import com.startup.HighwayHelper.maps.GMServices;
 import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
-import com.startup.HighwayHelper.mongo.model.Polygon;
+import com.startup.HighwayHelper.mongo.model.Distance;
+import com.startup.HighwayHelper.mongo.model.GetBusinessListRequest;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
 import com.startup.HighwayHelper.request.CustomerSignUpRequest;
@@ -28,7 +30,6 @@ import com.startup.HighwayHelper.service.CustomerAuthService;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.Roles;
 import com.startup.HighwayHelper.validator.PhoneNumber;
-
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -40,12 +41,15 @@ public class CustomerController {
 
 	@Autowired
 	CustomerDomainService customerDomainService;
-	
+
 	@Autowired
 	CustomerAuthService customerAuthService;
-	
+
 	@Autowired
 	BusinessDomainService businessDomainService;
+
+	@Autowired
+	GMServices gmServices;
 
 	@Operation(summary = "Should be called to create a customer. This api would trigger an otp which has to be validated in consequtive call  to validate otp api")
 	@PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -86,19 +90,19 @@ public class CustomerController {
 		response.setDeviceId(deviceId);
 		return response;
 	}
-	
-	@GetMapping(path = "/login" , consumes =  MediaType.APPLICATION_JSON_VALUE , produces = MediaType.APPLICATION_JSON_VALUE)
-	public CustomerSignInResponse login(@RequestParam @PhoneNumber BigInteger mobileNumber) throws UserSignUpException, HHDomainException {
-		
-		log.debug("Received a valid request for customer signin with mobile number: "
-				+ mobileNumber);
-		
+
+	@GetMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public CustomerSignInResponse login(@RequestParam @PhoneNumber BigInteger mobileNumber)
+			throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request for customer signin with mobile number: " + mobileNumber);
+
 		CustomerDBObject cd = null;
-		
+
 		try {
 
 			cd = customerDomainService.findByMobileNumber(mobileNumber);
-			
+
 			// ?? Twilio call to send OTP.May be the id returned from twilio should be
 			// stored in a seperate collection with user id and device id
 
@@ -115,13 +119,14 @@ public class CustomerController {
 				HighwayHelperConstants.OTP_SEND_SUCCESSFULLY_CODE_MESSAGE);
 		response.setUserId(cd.getId());
 		response.setDeviceId(cd.getDeviceId());
-		
+
 		return response;
 	}
 
 	@Operation(summary = "Should be called to validate the otp which is sent over message")
 	@PostMapping(path = "/validateOtp", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public CustomerSignUpResponse validateOtp(@RequestParam String userId, @RequestParam String otp) throws UserSignUpException, HHDomainException {
+	public CustomerSignUpResponse validateOtp(@RequestParam String userId, @RequestParam String otp)
+			throws UserSignUpException, HHDomainException {
 
 		log.debug("Received a valid request for verify otp for user ID : " + userId);
 
@@ -133,18 +138,18 @@ public class CustomerController {
 			// Fetch the user details with the id
 			cd = customerDomainService.findCustomerById(userId);
 
-			//?? Fetch the collection which stores the otp id along with the user id
+			// ?? Fetch the collection which stores the otp id along with the user id
 
-			//?? Invoke twilio to validate whether the otp sent is valid
+			// ?? Invoke twilio to validate whether the otp sent is valid
 			if (validateOtpWithTwilio(otp, otp)) {
 
 				response.setCode(HighwayHelperConstants.OTP_VERIFIED_SUCCESSFULLY_CODE);
 				response.setMessage(HighwayHelperConstants.OTP_VERIFIED_SUCCESSFULLY_CODE_MESSAGE);
-				
-				//Update the status of otp verified as true
+
+				// Update the status of otp verified as true
 				cd.setMobileNumberVerified(Boolean.TRUE);
 				customerDomainService.updateCustomer(cd);
-				
+
 			} else {
 
 				response.setCode(HighwayHelperConstants.OTP_VERIFICATION_FAILED_CODE);
@@ -159,11 +164,11 @@ public class CustomerController {
 		response.setDeviceId(cd.getDeviceId());
 		return response;
 	}
-	
-	@GetMapping(path = "/fetchToken" , consumes =  MediaType.APPLICATION_JSON_VALUE , produces = MediaType.APPLICATION_JSON_VALUE)
+
+	@GetMapping(path = "/fetchToken", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object login(@RequestParam String userId, @RequestParam String deviceId) {
 
-		return customerAuthService.processLogin(userId,deviceId);
+		return customerAuthService.processLogin(userId, deviceId);
 	}
 
 	@GetMapping(path = "/getBusinessList")
@@ -184,23 +189,40 @@ public class CustomerController {
 	}
 
 	@GetMapping(path = "/getBusinessListWithinShape")
-	public BusinessListResponse getBusinessListWithInShape(@RequestBody Polygon locations) throws HHDomainException {
-		List<BusinessDTO> businessDTOList = new ArrayList<>();
+	public BusinessListResponse getBusinessListWithInShape(@RequestBody GetBusinessListRequest request)
+			throws HHDomainException {
 
 		try {
-			businessDTOList = businessDomainService.findBusinessesWithinShape(locations.getLocations());
+			//Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.
+			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries());
 
-			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
+			//Filters out locations with the help of google maps with on the way calculator
+			List<Distance> filteredLocations = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),
+					businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList());
+
+			List<BusinessDTO> filteredBusinessList = new ArrayList<>();
+					
+			filteredLocations.stream().forEach( (location) -> {
+				
+				businessDTOList.stream().forEach(business  -> {
+					
+					if(location.getEnd().equals(business.getAddress().getLocation())) {
+						//Now the filtered locations are filtered with businesses
+						filteredBusinessList.add(business);
+					}
+				});
+			});
+
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, filteredBusinessList);
 
 		} catch (HHDomainException e) {
-			log.error("Exception occured while getting businessList for locations :  " + locations + "with message "
-					+ e.getMessage());
-			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, businessDTOList);
+			log.error("Exception occured while getting businessList for locations :  " + request.getBoundaries()
+					+ "with message " + e.getMessage());
+			return new BusinessListResponse(HighwayHelperConstants.INTERNAL_ERROR_CODE, Arrays.asList());
 		}
 
 	}
 
-	
 	private boolean validateOtpWithTwilio(String otpId, String otp) {
 
 		// ?? This has to be replaced with the real logic of twilio call for otp

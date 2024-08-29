@@ -43,7 +43,7 @@ public class SecurityFilterConfiguration {
 
 		return http
 				.authorizeHttpRequests((authorizehttpRequests) -> authorizehttpRequests.requestMatchers(AUTH_WHITELIST)
-						.permitAll().requestMatchers(AUTH_USER).hasAuthority(Roles.CUSTOMER.toString()).anyRequest().authenticated())
+						.permitAll().requestMatchers(AUTH_USER).hasAuthority("SCOPE_".concat(Roles.CUSTOMER.toString())).anyRequest().authenticated())
 				.addFilterBefore(customCorsFilter, ChannelProcessingFilter.class)
 				.sessionManagement((session) -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.csrf((httpSecurity) -> httpSecurity.disable()).httpBasic(httpBasic -> httpBasic.disable())
