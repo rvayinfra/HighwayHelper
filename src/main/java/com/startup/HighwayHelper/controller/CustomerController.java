@@ -188,6 +188,7 @@ public class CustomerController {
 
 	}
 
+	@Operation(summary = "The restraunts would be returned by taking origin and destination with boundary points should be considered as Edges of polygon. Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.")
 	@GetMapping(path = "/getBusinessListWithinShape")
 	public BusinessListResponse getBusinessListWithInShape(@RequestBody GetBusinessListRequest request)
 			throws HHDomainException {
@@ -196,6 +197,7 @@ public class CustomerController {
 			//Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.
 			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries());
 
+			/* Commenting this untill we fix the issue noticed with the implementation of Google matrix api
 			//Filters out locations with the help of google maps with on the way calculator
 			List<Distance> filteredLocations = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),
 					businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList());
@@ -212,8 +214,9 @@ public class CustomerController {
 					}
 				});
 			});
+			*/
 
-			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, filteredBusinessList);
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while getting businessList for locations :  " + request.getBoundaries()
