@@ -1,5 +1,6 @@
 package com.startup.HighwayHelper.controller;
 
+import java.io.IOException;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,13 +14,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.google.maps.errors.ApiException;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
+import com.startup.HighwayHelper.maps.GDMService;
 import com.startup.HighwayHelper.maps.GMServices;
 import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
 import com.startup.HighwayHelper.mongo.model.Distance;
 import com.startup.HighwayHelper.mongo.model.GetBusinessListRequest;
+import com.startup.HighwayHelper.mongo.model.Location;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
 import com.startup.HighwayHelper.request.CustomerSignUpRequest;
@@ -50,6 +55,9 @@ public class CustomerController {
 
 	@Autowired
 	GMServices gmServices;
+	
+	@Autowired
+	GDMService gdmServices;
 
 	@Operation(summary = "Should be called to create a customer. This api would trigger an otp which has to be validated in consequtive call  to validate otp api")
 	@PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -191,32 +199,35 @@ public class CustomerController {
 	@Operation(summary = "The restraunts would be returned by taking origin and destination with boundary points should be considered as Edges of polygon. Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.")
 	@GetMapping(path = "/getBusinessListWithinShape")
 	public BusinessListResponse getBusinessListWithInShape(@RequestBody GetBusinessListRequest request)
-			throws HHDomainException {
+			throws HHDomainException, ApiException, InterruptedException, IOException {
 
 		try {
 			//Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.
 			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries());
 
-			/* Commenting this untill we fix the issue noticed with the implementation of Google matrix api
+			List<Location> locList= gdmServices.getNearbyLocations(businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList(),request.getOrigin(), request.getDestination());
+			System.out.println("locList: "+ locList);
+			// Commenting this untill we fix the issue noticed with the implementation of Google matrix api
 			//Filters out locations with the help of google maps with on the way calculator
-			List<Distance> filteredLocations = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),
-					businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList());
-
+//			List<Distance> filteredLocations = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),
+//					businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList());
+//			System.out.println("filteredLocations : "+filteredLocations);
 			List<BusinessDTO> filteredBusinessList = new ArrayList<>();
 					
-			filteredLocations.stream().forEach( (location) -> {
-				
+			locList.stream().forEach( (location) -> {
+				System.out.println("location: "+location);
 				businessDTOList.stream().forEach(business  -> {
-					
-					if(location.getEnd().equals(business.getAddress().getLocation())) {
+					Location busnLoc=business.getAddress().getLocation();
+					System.out.println("busnLoc: "+busnLoc);
+					if(location.equals(busnLoc)) {
 						//Now the filtered locations are filtered with businesses
 						filteredBusinessList.add(business);
 					}
 				});
 			});
-			*/
+			
 
-			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, filteredBusinessList);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while getting businessList for locations :  " + request.getBoundaries()
