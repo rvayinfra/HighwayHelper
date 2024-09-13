@@ -18,7 +18,6 @@ import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.maps.GMServices;
 import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
-import com.startup.HighwayHelper.mongo.model.Distance;
 import com.startup.HighwayHelper.mongo.model.GetBusinessListRequest;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
@@ -199,24 +198,10 @@ public class CustomerController {
 
 			/* Commenting this untill we fix the issue noticed with the implementation of Google matrix api
 			//Filters out locations with the help of google maps with on the way calculator
-			List<Distance> filteredLocations = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),
-					businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList());
+			 */
+			List<BusinessDTO> filteredBusinessList = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),businessDTOList);
 
-			List<BusinessDTO> filteredBusinessList = new ArrayList<>();
-					
-			filteredLocations.stream().forEach( (location) -> {
-				
-				businessDTOList.stream().forEach(business  -> {
-					
-					if(location.getEnd().equals(business.getAddress().getLocation())) {
-						//Now the filtered locations are filtered with businesses
-						filteredBusinessList.add(business);
-					}
-				});
-			});
-			*/
-
-			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, filteredBusinessList);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while getting businessList for locations :  " + request.getBoundaries()
