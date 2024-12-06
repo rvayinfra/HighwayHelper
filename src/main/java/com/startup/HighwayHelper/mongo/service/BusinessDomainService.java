@@ -280,6 +280,29 @@ public class BusinessDomainService {
 		}
 		return menuItem;
 	}
+	
+	public void deleteMenuItem(MenuItem menuItem, BusinessDBObject businessDBObj) throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		List<MenuItem> dbMenuItems = businessDBObj.getMenuItems();
+		Optional<MenuItem> menuitem = dbMenuItems.stream()
+				.filter(item -> (item.getName().equalsIgnoreCase(menuItem.getName())
+						&& item.getCategory().equalsIgnoreCase(menuItem.getCategory())))
+				.findFirst();
+		if (menuitem.isPresent()) {
+			dbMenuItems.remove(menuitem.get());
+		}
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.MENUITEMS, dbMenuItems);
+		// Saving the new collection to DB
+
+		try {
+			businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
+		} catch (HHDomainException e) {
+			// TODO Auto-generated catch block
+			throw e;
+		}
+	}
+	
+	
 
 	public UpdateResult updateApprovalData(Map<String, Object> approvalData, BusinessDBObject businessDBObj)
 			throws HHDomainException {

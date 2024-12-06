@@ -15,6 +15,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.CollectionUtils;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -165,6 +166,77 @@ public class BusinessController {
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with name: "
 					+ menuItemRequest.getName() + "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+
+	}
+	
+	
+	@DeleteMapping(path = "/deleteMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuItemUpdateResponse deleteMenuItem(@PathVariable String businessId,
+			@RequestParam("menuId") String menuId) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request to delete MenuItem for business: " + businessId + " with id: "
+				+ menuId);
+		try {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + user);
+			if (businessId == null) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId, null,
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+			if (businessDBObjet == null) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			
+			//If the user in request is Restrunt owner he should be delete edit only his Business item.
+			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+				
+				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			
+			List<MenuItem> menuItemList = businessDBObjet.getMenuItems();
+			if (!menuItemList.stream().anyMatch(i -> i.getId().equalsIgnoreCase(menuId))) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_MENUITEM_ID_CODE, businessId, null,
+						HighwayHelperConstants.HH_INVALID_MENUITEM_MESSAGE);
+			} else {
+				Optional<MenuItem> dBmenuItem = menuItemList.stream()
+						.filter(i -> i.getId().equalsIgnoreCase(menuId)).findFirst();
+
+				MenuItem dbMenuItem = dBmenuItem.get();
+				
+				
+				List<String> filePaths = new ArrayList<>();
+				dbMenuItem.getImages().forEach( (image) -> {
+					
+					filePaths.add(HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(businessId, dbMenuItem.getId()));
+				});
+				//Deleting all the images in the S3 Bucket
+				awsS3Utils.deleteFilesOnS3Bucket(filePaths);
+				
+				//Delete menu item entry from Database
+				businessDomainService.deleteMenuItem(dbMenuItem, businessDBObjet);
+
+				log.debug("MenuItem delted successfully for business: " + businessId + " with name: "
+						+ dbMenuItem.getName());
+
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE,
+						businessId, dbMenuItem.getId(),
+						HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
+
+			}
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with menu id: "
+					+ menuId + "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 
