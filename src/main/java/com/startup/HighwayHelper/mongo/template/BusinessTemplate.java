@@ -66,7 +66,7 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 					Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i"));
 
 			Query query = new Query(criteria);
-			Sort sort = Sort.by(Sort.Order.asc(BusinessDBObject.BusinessDBObjectPaths.CREATEDDATE));
+			Sort sort = Sort.by(Sort.Order.desc(BusinessDBObject.BusinessDBObjectPaths.CREATEDDATE));
 			query.with(sort);
 			businessDBObj = mongoOps().find(query, BusinessDBObject.class);
 		} catch (Exception e) {
@@ -99,7 +99,7 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 				query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.COUNTRY).regex(country, "i"));
 			if (region != null)
 				query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i"));
-			Sort sort = Sort.by(Sort.Order.asc(BusinessDBObject.BusinessDBObjectPaths.CREATEDDATE));
+			Sort sort = Sort.by(Sort.Order.desc(BusinessDBObject.BusinessDBObjectPaths.CREATEDDATE));
 			query.with(sort);
 			businessDBObjs = mongoOps().find(query, BusinessDBObject.class);
 
