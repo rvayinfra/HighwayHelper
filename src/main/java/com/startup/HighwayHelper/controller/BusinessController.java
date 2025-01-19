@@ -1,5 +1,8 @@
 package com.startup.HighwayHelper.controller;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -7,6 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriter;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -25,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.luciad.imageio.webp.WebPWriteParam;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
@@ -41,6 +49,7 @@ import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
+import com.startup.HighwayHelper.utils.ServiceHelperUtils;
 
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -58,6 +67,9 @@ public class BusinessController {
 	
 	@Autowired
 	JWTUtils jwtUtils;
+	
+	@Autowired
+	ServiceHelperUtils serviceHelper;
 
 	@PostMapping(path = "/addMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public MenuItemUpdateResponse addMenuItem(@PathVariable String businessId,
@@ -264,11 +276,11 @@ public class BusinessController {
 					List<Document> dbimagesList = menuItem.getImages() == null ? new ArrayList<>()
 							: menuItem.getImages();
 					fileMap.entrySet().stream().forEach((entry) -> {
-						String fileName = entry.getValue().getOriginalFilename();
+						String fileName = serviceHelper.replaceExtension(entry.getValue().getOriginalFilename());
 						InputStream inputStream;
 						try {
-							inputStream = entry.getValue().getInputStream();
-						} catch (IOException e) {
+							inputStream = serviceHelper.convertToWebPStream(entry.getValue());
+						} catch (Exception e) {
 							log.error("Exception occured in reading the input stream from the file attached : " + e);
 							response.add(new UploadCertificateResponse(entry.getKey(),
 									HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));
@@ -301,6 +313,7 @@ public class BusinessController {
 		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
 	}
 
+	
 	private MenuItem updateFromMenuItemRequest(MenuItem menuItem, MenuItemRequest menuItemRequest) {
 		menuItem.setId(menuItemRequest.getId());
 		menuItem.setCategory(menuItemRequest.getCategory());
@@ -324,7 +337,7 @@ public class BusinessController {
 		Document document = new Document();
 		document.setId(fileName);
 		document.setName(key);
-		document.setType("jpeg");
+		document.setType("webp");
 		return document;
 	}
 
