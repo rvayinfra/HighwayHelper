@@ -197,7 +197,7 @@ public class CustomerController {
 	}
 
 	@Operation(summary = "The restraunts would be returned by taking origin and destination with boundary points should be considered as Edges of polygon. Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.")
-	@GetMapping(path = "/getBusinessListWithinShape")
+	@PostMapping(path = "/getBusinessListWithinShape")
 	public BusinessListResponse getBusinessListWithInShape(@RequestBody GetBusinessListRequest request)
 			throws HHDomainException, ApiException, InterruptedException, IOException {
 
