@@ -265,13 +265,15 @@ public class BusinessController {
 				return ResponseEntity.ok(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 			
 			}
-
+			List<MenuItem> menuItemList=new ArrayList<>();
 			if (CollectionUtils.isEmpty(businessDBObjet.getMenuItems())
 					|| businessDBObjet.getMenuItems().stream().noneMatch(i -> itemId.equals(i.getId()))) {
 				return ResponseEntity.ok("MenuItem not found");
 			}
+			menuItemList=businessDBObjet.getMenuItems();
 			String filePath = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(id, itemId);
-			for (MenuItem menuItem : businessDBObjet.getMenuItems()) {
+			for (int i = 0; i < menuItemList.size(); i++) {
+			    MenuItem menuItem = menuItemList.get(i);
 				if (itemId.equals(menuItem.getId())) {
 					List<Document> dbimagesList = menuItem.getImages() == null ? new ArrayList<>()
 							: menuItem.getImages();
