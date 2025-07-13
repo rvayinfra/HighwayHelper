@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.razorpay.RazorpayException;
 import com.startup.HighwayHelper.dto.OrderDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.HHInternalException;
@@ -26,6 +28,7 @@ import com.startup.HighwayHelper.mongo.model.OrderDBObject;
 import com.startup.HighwayHelper.mongo.model.OrderItem;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.OrderDomainService;
+import com.startup.HighwayHelper.payment.RazorPayService;
 import com.startup.HighwayHelper.request.CreateOrderRequest;
 import com.startup.HighwayHelper.response.CreateOrderResponse;
 import com.startup.HighwayHelper.response.OrdersListResponse;
@@ -65,6 +68,9 @@ public class OrdersController {
 
 	@Autowired
 	BusinessDomainService businessDomainService;
+	
+	@Autowired
+	RazorPayService razorPayService;
 
 	@Autowired
 	JWTUtils jwtUtils;
@@ -90,12 +96,10 @@ public class OrdersController {
 				return response;
 			}
 
-			// Create order with 3rd party API for the payment transaction ??Yet to be done
-			String paymentID = getRandomAlfhaNumbericString();
+			
 
 			// Save the order to DB
 			OrderDTO orderDto = transformToOrderDTO(createOrderRequest);
-			orderDto.setPaymentId(paymentID);
 			orderDto.setOrderStatus(OrderDBObject.OrderStatus.CREATED.toString());
 			orderDto.setPaymentStatus(OrderDBObject.PaymentStatus.PENDING.toString());
 			orderDto.setCreatedDateTime(Date.from(Instant.now()));
@@ -103,6 +107,13 @@ public class OrdersController {
 
 			// Order id would be populated here
 			orderDto = orderDomainService.save(orderDto);
+			
+			// Create order with 3rd party API for the payment transaction ??Yet to be done
+			String paymentID = razorPayService.createRazorPayTrasaction(createOrderRequest.getFinalPrice(),orderDto.getOrderId());
+			
+			
+			orderDto.setPaymentId(paymentID);
+			orderDomainService.save(orderDto);
 
 			// Populate the id in the response and push back
 			response = tranformToCreateOrderResponse(orderDto);
@@ -110,11 +121,19 @@ public class OrdersController {
 			response.setMessage(HighwayHelperConstants.HH_ORDER_CREATED_SUCCESSFULLY_MESSASGE);
 
 		} catch (Exception e) {
-
-			log.error("Exception occured while creating order by user : " + createOrderRequest.getCustomerId());
+			
+			if(e instanceof RazorpayException) {
+				//Placeholder to sepearate issues from razorpay
+				log.error("Exception occured while creating order at the razorpay end for the user : " + createOrderRequest.getCustomerId());
+			}
+			else {
+				log.error("Exception occured while creating order by user : " + createOrderRequest.getCustomerId());
+			}
+			
 			response = new CreateOrderResponse();
 			response.setCode(HighwayHelperConstants.HH_ORDER_CREATION_FAILED_CODE);
 			response.setMessage(HighwayHelperConstants.HH_ORDER_CREATION_FAILED_MESSASGE);
+			
 		}
 		return response;
 	}
