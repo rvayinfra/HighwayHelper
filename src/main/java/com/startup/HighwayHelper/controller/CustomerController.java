@@ -22,7 +22,6 @@ import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.maps.GDMService;
 import com.startup.HighwayHelper.maps.GMServices;
 import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
-import com.startup.HighwayHelper.mongo.model.Distance;
 import com.startup.HighwayHelper.mongo.model.GetBusinessListRequest;
 import com.startup.HighwayHelper.mongo.model.Location;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
@@ -209,6 +208,7 @@ public class CustomerController {
 			System.out.println("locList: "+ locList);
 			// Commenting this untill we fix the issue noticed with the implementation of Google matrix api
 			//Filters out locations with the help of google maps with on the way calculator
+
 //			List<Distance> filteredLocations = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),
 //					businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList());
 //			System.out.println("filteredLocations : "+filteredLocations);
@@ -226,7 +226,6 @@ public class CustomerController {
 				});
 			});
 			
-
 			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, filteredBusinessList);
 
 		} catch (HHDomainException e) {

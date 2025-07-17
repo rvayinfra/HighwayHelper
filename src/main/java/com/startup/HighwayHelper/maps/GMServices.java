@@ -16,6 +16,7 @@ import com.google.maps.model.DistanceMatrixRow;
 import com.google.maps.model.LatLng;
 import com.google.maps.model.TravelMode;
 import com.google.maps.model.Unit;
+import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.mongo.model.Distance;
 import com.startup.HighwayHelper.mongo.model.Location;
 
@@ -40,12 +41,16 @@ public class GMServices {
 	 * 
 	 * @param origin
 	 * @param destination
-	 * @param points
+	 * @param businessDTOList
 	 * @return
 	 */
-	public List<Distance> filterPointsOnTheWay(Location origin, Location destination, List<Location> points) {
+	public List<BusinessDTO> filterPointsOnTheWay(Location origin, Location destination,
+			List<BusinessDTO> businessDTOList) {
 
 		try {
+
+			List<Location> points = businessDTOList.stream().map((business) -> business.getAddress().getLocation())
+					.toList();
 
 			List<Location> origins = new ArrayList<>();
 			List<Location> destinations = new ArrayList<>();
@@ -76,7 +81,7 @@ public class GMServices {
 				return (distance.getStart().equals(origin) && distance.getEnd().equals(destination));
 			}).findFirst().get();
 
-			return filterDistanceList(finalDistance, distancesList, points);
+			return filterDistanceList(finalDistance, distancesList, points , businessDTOList);
 
 		} catch (Exception e) {
 			// TODO: handle exception
@@ -87,39 +92,50 @@ public class GMServices {
 
 	/***
 	 * 
-	 * Here each point distance from origin and destination is summed up and if it falls in the 
-	 * range of grace distance from origin to destination is calculated and those values are returned. 
+	 * Here each point distance from origin and destination is summed up and if it
+	 * falls in the range of grace distance from origin to destination is calculated
+	 * and those values are returned.
 	 * 
 	 * @param endToEndDistance
 	 * @param distanceList
 	 * @param points
 	 * @return
 	 */
-	private List<Distance> filterDistanceList(Distance endToEndDistance, List<Distance> distanceList,
-			List<Location> points) {
+	private List<BusinessDTO> filterDistanceList(Distance endToEndDistance, List<Distance> distanceList,
+			List<Location> points, List<BusinessDTO> businessDTOList) {
 
-		List<Distance> filteredDistanceList = new ArrayList<>();
+		List<BusinessDTO> filteredBusinessList = new ArrayList<>();
 
 		points.forEach(point -> {
 			List<Distance> distances = distanceList.stream()
 					.filter(distance -> distance.getStart().equals(point) || distance.getEnd().equals(point))
 					.collect(Collectors.toList());
 
-			long totalDistance = distances.get(0).getDistance() + distances.get(1).getDistance();
-			//Commented the total time and its inclusion in the on the way point calculation.
-			//long totalTime = distances.get(0).getTime() + distances.get(1).getTime();
+			long sumOfSegmentDistances = distances.get(0).getDistance() + distances.get(1).getDistance();
+			long sumOfSegmentTimes = distances.get(0).getTime() + distances.get(1).getTime();
 
-			if ((((endToEndDistance.getDistance() - GRACE_DISTANCE) <= totalDistance)
-					&& (totalDistance <= (endToEndDistance.getDistance() + GRACE_DISTANCE)))
-					//&& (((endToEndDistance.getTime() - GRACE_TIME) <= totalTime)
-					//&& (totalTime <= (endToEndDistance.getTime() + GRACE_TIME)))
-				) {
+			if ((((endToEndDistance.getDistance() - GRACE_DISTANCE) <= sumOfSegmentDistances)
+					&& (sumOfSegmentDistances <= (endToEndDistance.getDistance() + GRACE_DISTANCE)))
+					&& (((endToEndDistance.getTime() - GRACE_TIME) <= sumOfSegmentTimes)
+							&& (sumOfSegmentTimes <= (endToEndDistance.getTime() + GRACE_TIME)))) {
 
-				filteredDistanceList.addAll(distances);
+				// Get the corresponding business Object from the list
+				BusinessDTO business = businessDTOList.stream().filter((bus) -> {
+					return bus.getAddress().getLocation().equals(point);
+				}).findFirst().get();
+
+				business.setDistanceFromOrigin(
+						distances.stream().filter(distance -> distance.getStart().equals(endToEndDistance.getStart())
+								&& distance.getEnd().equals(point)).findFirst().get().getDistance());
+				business.setExtraDistanceToBeCovered(sumOfSegmentDistances - endToEndDistance.getDistance());
+				business.setExtraTimeWouldBeTaken(sumOfSegmentTimes - endToEndDistance.getTime());
+
+				filteredBusinessList.add(business);
 			}
 
 		});
-		return filteredDistanceList;
+
+		return filteredBusinessList;
 	}
 
 	private List<Distance> populateDistancesAndTimes(List<Location> origins, List<Location> destinations) {
@@ -159,7 +175,8 @@ public class GMServices {
 	}
 
 	/***
-	 * Invoking the google distance matrix api with all the points shared across origins and destinations
+	 * Invoking the google distance matrix api with all the points shared across
+	 * origins and destinations
 	 * 
 	 * @param origins
 	 * @param destination
