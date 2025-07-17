@@ -262,8 +262,8 @@ public class BusinessDomainService {
 		Map<String, Object> updateMap = new HashMap<>();
 		List<MenuItem> dbMenuItems = businessDBObj.getMenuItems();
 		Optional<MenuItem> menuitem = dbMenuItems.stream()
-				.filter(item -> (item.getName().equalsIgnoreCase(menuItem.getName())
-						&& item.getCategory().equalsIgnoreCase(menuItem.getCategory())))
+				.filter(item -> (item.getId().equals(menuItem.getId())|| (item.getName().equalsIgnoreCase(menuItem.getName())
+						&& item.getCategory().equalsIgnoreCase(menuItem.getCategory()))))
 				.findFirst();
 		if (menuitem.isPresent()) {
 			dbMenuItems.remove(menuitem.get());

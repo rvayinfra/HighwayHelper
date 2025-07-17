@@ -146,7 +146,7 @@ public class GMServices {
 
 			DistanceMatrix distanceMatrix = invokeDistanceMatrixAPI(origins, destinations);
 			DistanceMatrixRow[] rows = distanceMatrix.rows;
-
+//			System.out.println("rows : "+rows);
 			int row = 0;
 			for (Location org : origins) {
 				int element = 0;
@@ -156,9 +156,10 @@ public class GMServices {
 					distance.setStart(org);
 					distance.setEnd(dest);
 					DistanceMatrixElement dme = rows[row].elements[element];
+//					System.out.println("row element : "+dme);
 					distance.setDistance(dme.distance.inMeters);
 					distance.setTime(dme.duration.inSeconds);
-
+//					System.out.println("row distance : "+ distance);
 					distances.add(distance);
 
 					element++;

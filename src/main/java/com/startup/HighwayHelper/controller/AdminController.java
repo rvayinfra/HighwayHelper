@@ -67,6 +67,8 @@ import com.startup.HighwayHelper.utils.BusinessTypes;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
 import com.startup.HighwayHelper.utils.Roles;
+import com.startup.HighwayHelper.utils.ServiceHelperUtils;
+
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -91,6 +93,9 @@ public class AdminController {
 
 	@Autowired
 	AwsS3Utils awsS3Utils;
+	
+	@Autowired
+	ServiceHelperUtils serviceHelper;
 
 	@GetMapping(path = "/getCertificatesNames")
 	public List<String> getCertificatesNames() {
@@ -793,11 +798,11 @@ public class AdminController {
 			List<Document> dbimagesList = businessDBObjet.getImages() == null ? new ArrayList<>()
 					: businessDBObjet.getImages();
 			fileMap.entrySet().stream().forEach((entry) -> {
-				String fileName = entry.getValue().getOriginalFilename();
+				String fileName = serviceHelper.replaceExtension(entry.getValue().getOriginalFilename());
 				InputStream inputStream;
 				try {
-					inputStream = entry.getValue().getInputStream();
-				} catch (IOException e) {
+					inputStream = serviceHelper.convertToWebPStream(entry.getValue());
+				} catch (Exception e) {
 					log.error("Exception occured in reading the input stream from the file attached : " + e);
 					response.add(new UploadCertificateResponse(entry.getKey(),
 							HighwayHelperConstants.HH_FILE_UPLOAD_FAILED));

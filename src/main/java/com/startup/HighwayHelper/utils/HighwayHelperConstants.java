@@ -143,5 +143,12 @@ public class HighwayHelperConstants {
 	public static String APPROVED = "APPROVED";
 	public static String PENDING = "PENDING";
 	public static String REJECTED = "REJECTED";
+	
+	
+	public static String COUPONCODE_ALREADY_EXISTS_CODE = "36";
+	public static String COUPONCODE_ALREADY_EXISTS_MESSAGE = "coupon code already exists in the system";
+	
+	public static String COUPONCODE_NOT_EXISTS_CODE = "37";
+	public static String COUPONCODE_NOT_EXISTS_MESSAGE = "coupon code not exists in the system";
 
 }
