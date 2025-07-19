@@ -7,8 +7,8 @@ import java.util.Random;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,15 +23,18 @@ import com.startup.HighwayHelper.dto.OrderDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.HHInternalException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
+import com.startup.HighwayHelper.mongo.model.CouponDBObject;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.OrderDBObject;
 import com.startup.HighwayHelper.mongo.model.OrderItem;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
+import com.startup.HighwayHelper.mongo.service.CouponDomainService;
 import com.startup.HighwayHelper.mongo.service.OrderDomainService;
 import com.startup.HighwayHelper.payment.RazorPayService;
 import com.startup.HighwayHelper.request.CreateOrderRequest;
 import com.startup.HighwayHelper.response.CreateOrderResponse;
 import com.startup.HighwayHelper.response.OrdersListResponse;
+import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.security.config.User;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
@@ -70,12 +73,15 @@ public class OrdersController {
 	BusinessDomainService businessDomainService;
 	
 	@Autowired
+	CouponDomainService couponDomainService;
+	
+	@Autowired
 	RazorPayService razorPayService;
 
 	@Autowired
 	JWTUtils jwtUtils;
 
-	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER','SCOPE_CUSTOMER')")
 	@Operation(summary = "Should be called to create an order in the system. Returns paymentId, OrderId in the response which should be used in the all the later transactions")
 	@PostMapping(path = "/createOrder", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public CreateOrderResponse createOrder(@RequestBody CreateOrderRequest createOrderRequest) {
@@ -141,7 +147,7 @@ public class OrdersController {
 	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
 	@Operation(summary = "Should be called to update the payment status at the server side with payment id created from createOrder API")
 	@PostMapping(path = "/updatePaymentStatus/{paymentId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public Object updatePaymentStatus(@PathVariable String paymentId,
+	public Response updatePaymentStatus(@PathVariable String paymentId,
 			@RequestParam(name = "isPaymentSuccessfull") Boolean isPaymentSuccessfull) {
 
 		log.debug("Received a valid request to update payment status for the paymentID : " + paymentId);
@@ -151,9 +157,11 @@ public class OrdersController {
 			OrderDTO orderDTO = orderDomainService.findbyPaymentId(paymentId);
 
 			if (orderDTO == null) {
-				return ResponseEntity.badRequest().body("Invalid Payment ID");
+				return new Response("400","Invalid Payment ID");
+//				return ResponseEntity.badRequest().body("Invalid Payment ID");
 			} else if (!orderDTO.getPaymentStatus().equalsIgnoreCase(OrderDBObject.PaymentStatus.PENDING.toString())) {
-				return ResponseEntity.badRequest().body("Payment Id already processed");
+				return new Response("400","Payment Id already processed");
+//				return ResponseEntity.badRequest().body("Payment Id already processed");
 			} else {
 
 				if (isPaymentSuccessfull) {
@@ -168,13 +176,15 @@ public class OrdersController {
 
 				// ??Payment is done so the restraunt has to be intimated here
 
-				return ResponseEntity.ok().body("Payment status updated successfully");
+				return new Response("200","Payment status updated successfully");
+//				return ResponseEntity.ok().body("Payment status updated successfully");
 			}
 
 		} catch (Exception e) {
 
 			log.error("Exception occured while updating the payment status for payment id : " + paymentId);
-			return ResponseEntity.internalServerError().body(e.getMessage());
+			return new Response("500","Internal Server Error: "+e.getMessage());
+//			return ResponseEntity.internalServerError().body(e.getMessage());
 		}
 	}
 
@@ -216,7 +226,7 @@ public class OrdersController {
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to accept an order by the restraunt providing order id")
 	@PostMapping(path = "/acceptOrder/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public Object acceptOrder(@PathVariable String orderId) throws HHInternalException {
+	public Response acceptOrder(@PathVariable String orderId) throws HHInternalException {
 
 		log.debug("Received a valid request to acccept the order with orderId : " + orderId);
 
@@ -240,7 +250,7 @@ public class OrdersController {
 			}
 			// User has to be intimated regarding the acceptance of the order
 
-			return ResponseEntity.ok("Order Accepted Successfully");
+			return new Response("200","Order Accepted Successfully");
 
 		} catch (HHDomainException e) {
 
@@ -253,7 +263,7 @@ public class OrdersController {
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to reject an order by the restraunt providing order id")
 	@PostMapping(path = "/rejectOrder/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public Object rejectOrder(@PathVariable String orderId,
+	public Response rejectOrder(@PathVariable String orderId,
 			@RequestHeader(name = "rejectionReason") String rejectionReason) throws HHInternalException {
 
 		log.debug("Received a valid request to acccept the order with orderId : " + orderId);
@@ -272,7 +282,7 @@ public class OrdersController {
 
 				orderDomainService.save(orderDto);
 
-				return ResponseEntity.ok("Order Rejected Successfully");
+				return new Response("200","Order Rejected Successfully");
 
 			} else {
 
@@ -294,7 +304,7 @@ public class OrdersController {
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as PREPARED.")
 	@PostMapping(path = "/orderPrepared/{orderId}",produces = MediaType.APPLICATION_JSON_VALUE)
-	public Object rejectOrder(@PathVariable String orderId) throws HHInternalException {
+	public Response orderPrepared(@PathVariable String orderId) throws HHInternalException {
 
 		log.debug("Received a valid request to update the order status as prepared for orderId : " + orderId);
 
@@ -311,7 +321,7 @@ public class OrdersController {
 
 				orderDomainService.save(orderDto);
 
-				return ResponseEntity.ok("Order Status updated Successfully");
+				return new Response("200","Order Status updated Successfully");
 
 			} else {
 
@@ -333,7 +343,7 @@ public class OrdersController {
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to verify an order by restraunt manager.")
 	@PostMapping(path = "/verifyOrder/{orderId}",produces = MediaType.APPLICATION_JSON_VALUE)
-	public Object verifyOrder(@PathVariable String orderId, @RequestParam(name = "verificationCode") int verificationCode) throws HHInternalException {
+	public Response verifyOrder(@PathVariable String orderId, @RequestParam(name = "verificationCode") int verificationCode) throws HHInternalException {
 
 		log.debug("Received a valid request to verify the order bearing orderId : " + orderId);
 
@@ -357,7 +367,7 @@ public class OrdersController {
 
 				orderDomainService.save(orderDto);
 
-				return ResponseEntity.ok("Order verified Successfully");
+				return new Response("200","Order verified Successfully");
 
 			} else {
 
@@ -378,7 +388,7 @@ public class OrdersController {
 	@PreAuthorize("hasAnyAuthority('SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
 	@Operation(summary = "Should be called to mark an order by the restraunt providing order id as COMPLETED.")
 	@PostMapping(path = "/orderCompleted/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public Object orderCompleted(@PathVariable String orderId) throws HHInternalException {
+	public Response orderCompleted(@PathVariable String orderId) throws HHInternalException {
 
 		log.debug("Received a valid request to mark the order status as completed for orderId : " + orderId);
 
@@ -395,7 +405,7 @@ public class OrdersController {
 
 				orderDomainService.save(orderDto);
 
-				return ResponseEntity.ok("Order completed Successfully");
+				return new Response("200","Order completed Successfully");
 
 			} else {
 
@@ -471,7 +481,7 @@ public class OrdersController {
 		
 	}
 
-	private boolean validateOrderRequest(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject) {
+	private boolean validateOrderRequest(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject) throws HHDomainException {
 
 		double calculatedTotalCostWithoutDiscount = 0;
 		// Check whether the item id exists and the price matches
@@ -495,15 +505,31 @@ public class OrdersController {
 		}
 
 		// ?Promocode validity check
+		
+		if (StringUtils.hasText(createOrderRequest.getCoupon())) {
+			CouponDBObject coupon = couponDomainService.findByCode(createOrderRequest.getCoupon());
 
-		double finalCost = calculatedTotalCostWithoutDiscount
-				- (calculatedTotalCostWithoutDiscount) * (createOrderRequest.getDiscount() / 100);
+			double discount = 0;
+			if (coupon.getFlatDiscountAmount() != null) {
+				discount = coupon.getFlatDiscountAmount();
+			} else if (coupon.getDiscountPercent() != null) {
+				discount = calculatedTotalCostWithoutDiscount * (coupon.getDiscountPercent() / 100.0);
+				if (coupon.getMaxDiscountAmount() != null) {
+					discount = Math.min(discount, coupon.getMaxDiscountAmount());
+				}
+			}
+			double finalCost = calculatedTotalCostWithoutDiscount - discount;
 
-		if (finalCost != createOrderRequest.getFinalPrice()) {
+			if (finalCost != createOrderRequest.getFinalPrice()) {
 
-			return false;
+				return false;
+			}
+		}else {
+			if (calculatedTotalCostWithoutDiscount != createOrderRequest.getFinalPrice()) {
+
+				return false;
+			}
 		}
-
 		// If all the conditions are met
 		return true;
 	}

@@ -16,6 +16,7 @@ import com.startup.HighwayHelper.mongo.service.CouponDomainService;
 import com.startup.HighwayHelper.request.CouponReuqest;
 import com.startup.HighwayHelper.request.CouponValidationRequest;
 import com.startup.HighwayHelper.response.CouponListResponse;
+import com.startup.HighwayHelper.response.CouponValidateResponse;
 import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 
@@ -81,32 +82,32 @@ public class CouponController {
     }
 	
 	@PostMapping("/coupons/validate")
-	public Response validateCoupon(@RequestBody CouponValidationRequest req) throws HHDomainException {
+	public CouponValidateResponse validateCoupon(@RequestBody CouponValidationRequest req) throws HHDomainException {
 	    CouponDBObject coupon = couponService.findByCode(req.getCode());
 
-	    if (coupon==null) return new Response("400","Coupon not found");
+	    if (coupon==null) return new CouponValidateResponse("400","Coupon not found");
 
 	    // Expired or inactive
 	    if (!coupon.isActive() || coupon.getExpiryDate().before(new Date())) {
-	        return new Response("400","Coupon expired or inactive");
+	        return new CouponValidateResponse("400","Coupon expired or inactive");
 	    }
 
 	    // Minimum order
 	    if (req.getOrderAmount() < coupon.getMinOrderValue()) {
-	        return new Response("400","Minimum order not met");
+	        return new CouponValidateResponse("400","Minimum order not met");
 	    }
 
 	    // Restaurant restriction
 	    if (coupon.getApplicableRestaurantIds() != null && !coupon.getApplicableRestaurantIds().isEmpty()) {
 	        if (!coupon.getApplicableRestaurantIds().contains(req.getBusinessId())) {
-	            return new Response("400","Coupon not valid for this restaurant");
+	            return new CouponValidateResponse("400","Coupon not valid for this restaurant");
 	        }
 	    }
 
 	    // User restriction
 	    if (coupon.getApplicableUserIds() != null && !coupon.getApplicableUserIds().isEmpty()) {
 	        if (!coupon.getApplicableUserIds().contains(req.getUserId())) {
-	            return new Response("400","Coupon not available for this user");
+	            return new CouponValidateResponse("400","Coupon not available for this user");
 	        }
 	    }
 
@@ -130,7 +131,7 @@ public class CouponController {
 	        }
 	    }
 
-	    return new Response("200","discount applied successfully");
+	    return new CouponValidateResponse("200","discount applied successfully",discount);
 	}
 
 }
