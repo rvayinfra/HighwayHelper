@@ -95,7 +95,7 @@ public class BusinessController {
 					&& businessDBObjet.getApprovalStatus().equals(HighwayHelperConstants.APPROVED)) {
 				
 				//If the user in request is Restrunt owner he should be able edit only his Business.
-				if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+				if(!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
 					
 					return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
 							HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
@@ -136,7 +136,7 @@ public class BusinessController {
 
 			String user = authentication.getName();
 
-			log.info("logged in User" + user);
+			log.info("logged in User: " + user);
 			if (businessId == null) {
 				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId, null,
 						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
@@ -150,7 +150,7 @@ public class BusinessController {
 			}
 			
 			//If the user in request is Restrunt owner he should be able edit only his Business.
-			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			if(!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
 				
 				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
@@ -209,7 +209,7 @@ public class BusinessController {
 			}
 			
 			//If the user in request is Restrunt owner he should be delete edit only his Business item.
-			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			if(!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
 				
 				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
@@ -273,7 +273,7 @@ public class BusinessController {
 			}
 			
 			//If the user in request is Restrunt owner he should be able edit only his Business.
-			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			if(!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
 				
 				return new MenuListResonse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
@@ -332,7 +332,7 @@ public class BusinessController {
 			}
 			
 			//If the user in request is Restrunt owner he should be able edit only his Business.
-			if(isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			if(!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
 				
 				return ResponseEntity.ok(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 			
@@ -419,8 +419,9 @@ public class BusinessController {
 
 		Boolean isOwner = Boolean.FALSE;
 
-		if (jwtUtils.isRestrauntOwner() && businessDBObject.getOwnerInfo() != null && businessDBObject.getOwnerInfo().getEmailId() != null
-				&& businessDBObject.getOwnerInfo().getEmailId().equals(authentication.getName())) {
+		if (jwtUtils.isAdminOrSuperUser() || (jwtUtils.isRestrauntOwnerOrRestrauntManager() && businessDBObject.getOwnerInfo() != null
+				&& businessDBObject.getOwnerInfo().getEmailId() != null
+				&& businessDBObject.getOwnerInfo().getEmailId().equals(authentication.getName()))) {
 
 			isOwner = Boolean.TRUE;
 		}

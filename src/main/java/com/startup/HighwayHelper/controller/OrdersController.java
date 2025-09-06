@@ -102,7 +102,10 @@ public class OrdersController {
 				return response;
 			}
 
-			
+			double gstRate = 5.0;
+			double finalPrice=createOrderRequest.getFinalPrice();
+			double gstAmount = (finalPrice * gstRate) / 100;
+			double finalPayAmount=(finalPrice+gstAmount)*100;
 
 			// Save the order to DB
 			OrderDTO orderDto = transformToOrderDTO(createOrderRequest);
@@ -115,10 +118,11 @@ public class OrdersController {
 			orderDto = orderDomainService.save(orderDto);
 			
 			// Create order with 3rd party API for the payment transaction ??Yet to be done
-			String paymentID = razorPayService.createRazorPayTrasaction(createOrderRequest.getFinalPrice(),orderDto.getOrderId());
+			String paymentID = razorPayService.createRazorPayTrasaction(finalPayAmount,orderDto.getOrderId());
 			
 			
 			orderDto.setPaymentId(paymentID);
+			orderDto.setFinalPrice(finalPayAmount);
 			orderDomainService.save(orderDto);
 
 			// Populate the id in the response and push back

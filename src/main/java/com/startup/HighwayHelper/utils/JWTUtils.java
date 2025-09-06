@@ -1,6 +1,7 @@
 package com.startup.HighwayHelper.utils;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +63,17 @@ public class JWTUtils {
 
 	}
 	
+	public Boolean isRestrauntOwnerOrRestrauntManager() {
+
+		List<String> requiredScopes = Arrays.asList(Roles.RESTAURANT_OWNER.name(), Roles.RESTAURANT_MANAGER.name());
+	    return isAnyScopePresent(requiredScopes);
+
+	}
+	
+	public Boolean isAdminOrSuperUser() {
+		List<String> requiredScopes = Arrays.asList(Roles.ADMIN.name(), Roles.SUPERUSER.name());
+	    return isAnyScopePresent(requiredScopes);
+	}
 	
 	/***
 	 * Returns true if the user in the session is "Customer"
@@ -79,6 +91,16 @@ public class JWTUtils {
 				.getClaim("scope");
 		
 		return scopes.contains(scope);
+	}
+	
+	private Boolean isAnyScopePresent(List<String> requiredScopes) {
+	    List<String> userScopes = ((Jwt) SecurityContextHolder.getContext()
+	                                .getAuthentication()
+	                                .getPrincipal())
+	                                .getClaim("scope");
+
+	    // Check if any of the required scopes are present in the user's scopes
+	    return requiredScopes.stream().anyMatch(userScopes::contains);
 	}
 
 }

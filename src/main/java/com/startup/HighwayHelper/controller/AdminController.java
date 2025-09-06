@@ -233,7 +233,7 @@ public class AdminController {
 				&& !userSignUpRequest.getRoles().stream().allMatch(roleList::contains)) {
 			return "Invalid Roles";
 		}
-		if (userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name())) {
+		if (BusinessTypes.RESTURANT.name().equals(userSignUpRequest.getBusinessType())) {
 			if (userSignUpRequest.getBusinessId() == null) {
 				return "RestaurantId Not Provided";
 			}
@@ -286,7 +286,8 @@ public class AdminController {
 			log.info("logged in User" + authentication.getName());
 
 			// Check whether the business is eligible to be approve
-			if (isBusinessEligibleForApproval(businessId)) {
+			String ineligibilityReason = getBusinessIneligibilityReason(businessId);
+			if (ineligibilityReason == null) {
 
 				Map<String, Object> updateMap = new HashMap<>();
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, HighwayHelperConstants.APPROVED);
@@ -313,7 +314,7 @@ public class AdminController {
 				}
 			} else {
 				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_CODE,
-						businessId, HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_APPROVAL_MESSAGE);
+						businessId, ineligibilityReason);
 			}
 
 		} catch (HHDomainException e) {
@@ -1019,46 +1020,45 @@ public class AdminController {
 	private List<String> getRoles() {
 		return Arrays.stream(Roles.values()).map(e -> e.name()).collect(Collectors.toList());
 	}
+	
+	private String getBusinessIneligibilityReason(String businessId) {
+	    BusinessDBObject business;
 
-	private Boolean isBusinessEligibleForApproval(String businessId) {
+	    try {
+	        business = businessDomainService.findBusinessbyId(businessId);
+	    } catch (HHDomainException e) {
+	        return "Business not found for Approval";
+	    }
 
-		Boolean isEligible = Boolean.TRUE;
+	    // Check approval data
+	    if (CollectionUtils.isEmpty(business.getApprovalData())) {
+	        return "Approval data is missing for Approval";
+	    }
 
-		BusinessDBObject business;
-		try {
-			business = businessDomainService.findBusinessbyId(businessId);
-		} catch (HHDomainException e) {
+	    Map<String, Object> approvalData = business.getApprovalData();
 
-			// Return false as the business does not exist in the database
-			return Boolean.FALSE;
-		}
+	    if (!"YES".equals(approvalData.get("kitchenHygiene"))) {
+	        return "Kitchen hygiene is not at required standard for Approval";
+	    }
 
-		// Checks
-		if (CollectionUtils.isEmpty(business.getApprovalData())) {
+	    Object cleanliness = approvalData.get("restaurantCleanliness");
+	    if ("Average".equals(cleanliness) || "Poor".equals(cleanliness)) {
+	        return "Restaurant cleanliness is not at required standard for Approval";
+	    }
 
-			isEligible = Boolean.FALSE;
-		} else {
-			Map<String, Object> approvalData = business.getApprovalData();
-			if (!approvalData.get("kitchenHygiene").equals("YES")) {
-				isEligible = Boolean.FALSE;
-			}
-			if (approvalData.get("restaurantCleanliness").equals("Average")
-					|| approvalData.get("restaurantCleanliness").equals("Poor")) {
-				isEligible = Boolean.FALSE;
-			}
-		}
-		
-		//Check the certificates
-		if(CollectionUtils.isEmpty(business.getCertificates())) {
-			return Boolean.FALSE;
-		}
-		
-		if(business.getCertificates().size() < 2) {
-			return Boolean.FALSE;
-		}
+	    // Check certificates
+	    if (CollectionUtils.isEmpty(business.getCertificates())) {
+	        return "No certificates found for Approval";
+	    }
 
-		return isEligible;
+	    if (business.getCertificates().size() < 2) {
+	        return "At least 2 certificates required for Approval";
+	    }
+
+	    // All checks passed
+	    return null;
 	}
+
 
 	private Boolean isBusinessEligibleForSecondLevelApproval(String businessId) {
 
