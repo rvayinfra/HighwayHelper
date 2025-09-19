@@ -1037,8 +1037,13 @@ public class AdminController {
 
 	    Map<String, Object> approvalData = business.getApprovalData();
 
-	    if (!"YES".equals(approvalData.get("kitchenHygiene"))) {
-	        return "Kitchen hygiene is not at required standard for Approval";
+//	    if (!"YES".equals(approvalData.get("kitchenHygiene"))) {
+//	        return "Kitchen hygiene is not at required standard for Approval";
+//	    }
+	    
+	    Object kitchenHygiene = approvalData.get("kitchenHygiene");
+	    if ("Average".equals(kitchenHygiene) || "Poor".equals(kitchenHygiene)) {
+	        return "Restaurant kitchenHygiene is not at required standard for Approval";
 	    }
 
 	    Object cleanliness = approvalData.get("restaurantCleanliness");
