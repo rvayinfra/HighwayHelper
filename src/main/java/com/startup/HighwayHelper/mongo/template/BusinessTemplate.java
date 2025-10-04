@@ -57,6 +57,20 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		return businessDBObj;
 
 	}
+	
+	public List<String> findDistinctRegions() throws HHDomainException {
+	    List<String> regions = new ArrayList<>();
+	    try {
+	        regions = mongoOps().findDistinct(BusinessDBObject.BusinessDBObjectPaths.REGION, BusinessDBObject.class, String.class);
+	    } catch (Exception e) {
+	        throw new HHDomainException(
+	            HighwayHelperConstants.INTERNAL_ERROR_CODE,
+	            HighwayHelperConstants.INTERNAL_ERROR_MESSAGE
+	        );
+	    }
+	    return regions;
+	}
+
 
 	public List<BusinessDBObject> findAllByTypeAndRegion(String type, String region) throws HHDomainException {
 		List<BusinessDBObject> businessDBObj = null;

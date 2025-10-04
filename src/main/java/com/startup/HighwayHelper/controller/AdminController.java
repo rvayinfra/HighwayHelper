@@ -1010,10 +1010,11 @@ public class AdminController {
 
 	private List<String> getRegions() {
 		List<String> regionsList = new ArrayList<>();
-		regionsList.add("Karnataka");
-		regionsList.add("KA");
-		regionsList.add("Telangana");
-		regionsList.add("AndhraPradesh");
+		try {
+			regionsList = businessDomainService.getDistinctRegions();
+		} catch (HHDomainException e) {
+			e.printStackTrace();
+		}
 		return regionsList;
 	}
 

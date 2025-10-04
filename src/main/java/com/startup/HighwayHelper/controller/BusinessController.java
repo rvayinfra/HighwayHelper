@@ -39,7 +39,9 @@ import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Document;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
+import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
+import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.response.Category;
 import com.startup.HighwayHelper.response.MenuItemList;
@@ -62,6 +64,9 @@ public class BusinessController {
 
 	@Autowired
 	BusinessDomainService businessDomainService;
+	
+	@Autowired
+	UserDomainService userDomainService;
 
 	@Autowired
 	AwsS3Utils awsS3Utils;
@@ -418,10 +423,15 @@ public class BusinessController {
 	private Boolean isUserOwnerOfBusiness(Authentication authentication, BusinessDBObject businessDBObject) {
 
 		Boolean isOwner = Boolean.FALSE;
+		String userBusinessId=null;
+		try {
+			UserDBObject user=userDomainService.findByUserName(authentication.getName());
+			userBusinessId=user.getBusinessId();
+		} catch (HHDomainException e) {
+			e.printStackTrace();
+		} 
 
-		if (jwtUtils.isAdminOrSuperUser() || (jwtUtils.isRestrauntOwnerOrRestrauntManager() && businessDBObject.getOwnerInfo() != null
-				&& businessDBObject.getOwnerInfo().getEmailId() != null
-				&& businessDBObject.getOwnerInfo().getEmailId().equals(authentication.getName()))) {
+		if (jwtUtils.isAdminOrSuperUser() || (jwtUtils.isRestrauntOwnerOrRestrauntManager() && userBusinessId.equals(businessDBObject.getId()))) {
 
 			isOwner = Boolean.TRUE;
 		}

@@ -57,6 +57,18 @@ public class BusinessDomainService {
 			throw e;
 		}
 	}
+	
+	public List<String> getDistinctRegions() throws HHDomainException {
+
+		try {
+
+			return businessTemplate.findDistinctRegions();
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
 
 	public List<BusinessDTO> findBusinessbyTypeAndRegion(String type, String region) throws HHDomainException {
 
