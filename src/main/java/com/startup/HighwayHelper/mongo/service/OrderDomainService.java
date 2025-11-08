@@ -1,6 +1,7 @@
 package com.startup.HighwayHelper.mongo.service;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -87,6 +88,22 @@ public class OrderDomainService {
 			throw e;
 		}
 	}
+	
+	public List<OrderDTO> findOrdersByBusinessIdAndCreatedDate(String businessId,Date StartDate,Date endDate) throws HHDomainException {
+
+		try {
+			
+			List<OrderDTO> orderList = new ArrayList<>();
+			orderTemplate.findOrdersByBusinessIdAndCreatedDate(businessId,StartDate,endDate).forEach((orderDBObj) -> {
+				orderList.add(transformToOrderDTO(orderDBObj));
+			});
+			return orderList;
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
 
 	public List<OrderDTO> findNewOrdersByBusinessId(String businessId) throws HHDomainException{
 
@@ -144,6 +161,8 @@ public class OrderDomainService {
 		orderDTO.setPreparedDateTime(orderDBObject.getPreparedDateTime());
 		orderDTO.setVerifiedDateTime(orderDBObject.getVerifiedDateTime());
 		orderDTO.setVerificationCode(orderDBObject.getVerificationCode());
+		orderDTO.setEta(orderDBObject.getEta());
+		orderDTO.setEtaUpdatedTime(orderDBObject.getEtaUpdatedTime());
 		return orderDTO;
 	}
 
@@ -171,6 +190,8 @@ public class OrderDomainService {
 		orderDBJ.setPreparedDateTime(orderDTO.getPreparedDateTime());
 		orderDBJ.setVerificationCode(orderDTO.getVerificationCode());
 		orderDBJ.setVerifiedDateTime(orderDTO.getVerifiedDateTime());
+		orderDBJ.setEta(orderDTO.getEta());
+		orderDBJ.setEtaUpdatedTime(orderDTO.getEtaUpdatedTime());
 		return orderDBJ;
 	}
 }

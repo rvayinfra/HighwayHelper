@@ -50,4 +50,8 @@ public class OrderDTO {
 	
 	private Date completedDateTime;
 	
+	private double eta;
+	
+	private Date etaUpdatedTime;
+	
 }

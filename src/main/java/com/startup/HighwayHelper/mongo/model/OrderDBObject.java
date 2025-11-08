@@ -56,6 +56,10 @@ public class OrderDBObject {
 	
 	private Date completedDateTime;
 	
+	private double eta;
+	
+	private Date etaUpdatedTime;
+	
 	public enum OrderStatus {
 	    CREATED, //Corresponds to created by the user/customer
 	    ACCEPTED,//Corresponds to acceptance by restraunt

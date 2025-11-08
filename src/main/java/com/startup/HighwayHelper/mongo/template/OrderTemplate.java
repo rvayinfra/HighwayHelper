@@ -1,6 +1,7 @@
 package com.startup.HighwayHelper.mongo.template;
 
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -96,6 +97,31 @@ public class OrderTemplate extends AbstractMongoTemplate {
 		try {
 			Criteria criteria = new Criteria().andOperator(
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.BUSINESSID).is(businessId));
+
+			Query query = new Query(criteria);
+			Sort sort = Sort.by(Sort.Order.desc(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME));
+			query.with(sort);
+			orders = mongoOps().find(query, OrderDBObject.class);
+		} catch (Exception e) {
+
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+		return orders;
+	}
+	
+	/***
+	 * Returns orders based on business id for today in sorted manner of descending order created time
+	 * @param businessId
+	 * @return
+	 * @throws HHDomainException
+	 */
+	public List<OrderDBObject> findOrdersByBusinessIdAndCreatedDate(String businessId,Date startDate,Date endDate) throws HHDomainException {
+		List<OrderDBObject> orders = null;
+		try {
+			Criteria criteria = new Criteria().andOperator(
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.BUSINESSID).is(businessId),
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME).gte(startDate).lt(endDate));
 
 			Query query = new Query(criteria);
 			Sort sort = Sort.by(Sort.Order.desc(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME));

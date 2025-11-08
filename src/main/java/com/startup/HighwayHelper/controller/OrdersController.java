@@ -1,8 +1,10 @@
 package com.startup.HighwayHelper.controller;
 
 import java.time.Instant;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +34,9 @@ import com.startup.HighwayHelper.mongo.service.CouponDomainService;
 import com.startup.HighwayHelper.mongo.service.OrderDomainService;
 import com.startup.HighwayHelper.payment.RazorPayService;
 import com.startup.HighwayHelper.request.CreateOrderRequest;
+import com.startup.HighwayHelper.request.ETARequest;
 import com.startup.HighwayHelper.response.CreateOrderResponse;
+import com.startup.HighwayHelper.response.OrderResponse;
 import com.startup.HighwayHelper.response.OrdersListResponse;
 import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.security.config.User;
@@ -189,6 +193,51 @@ public class OrdersController {
 			log.error("Exception occured while updating the payment status for payment id : " + paymentId);
 			return new Response("500","Internal Server Error: "+e.getMessage());
 //			return ResponseEntity.internalServerError().body(e.getMessage());
+		}
+	}
+	
+	@Operation(summary = "Returns orders in the system for the requested restraunt which are in created status")
+	@GetMapping(path = "/fetchOrders/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	@PreAuthorize("hasAnyAuthority('SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
+	public OrdersListResponse getFoodOrders(@PathVariable String businessId) throws HHInternalException {
+
+		log.debug("Received a valid request to fetch new food orders for business Id : " + businessId);
+
+		try {
+
+			if (isUserEligibleToUpdateOrder(businessId)) {
+			
+				OrdersListResponse response = new OrdersListResponse();
+				Calendar calendar = Calendar.getInstance();
+		        calendar.set(Calendar.HOUR_OF_DAY, 0);
+		        calendar.set(Calendar.MINUTE, 0);
+		        calendar.set(Calendar.SECOND, 0);
+		        calendar.set(Calendar.MILLISECOND, 0);
+		        Date startOfDay = calendar.getTime();
+
+		        // Get end of today
+		        calendar.add(Calendar.DAY_OF_MONTH, 1);
+		        Date endOfDay = calendar.getTime();
+				response.setOrdersList(orderDomainService.findOrdersByBusinessIdAndCreatedDate(businessId,startOfDay,endOfDay));
+				
+				//Remove verification code for orders in response as the restraunts should not view the code
+				if(response.getOrdersList() !=null) {
+					response.getOrdersList().forEach( order -> order.setVerificationCode(0));
+				}
+				
+				
+				return response;
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while fetching new food orders for business Id : " + businessId);
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
 
@@ -427,7 +476,66 @@ public class OrdersController {
 					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
+	
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_USER')")
+	@Operation(summary = "Should be called to update ETA of an order based on order id")
+	@PostMapping(path = "/updateETA", produces = MediaType.APPLICATION_JSON_VALUE)
+	public Response updateETA(@RequestBody ETARequest etaRequest) throws HHInternalException {
+		
+		log.debug("Received a valid request to update ETA of order with orderId : " + etaRequest.getOrderId());
 
+		try {
+
+			OrderDTO orderDto = orderDomainService.findbyId(etaRequest.getOrderId());
+
+			if ( ! orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.COMPLETED.toString())) {
+
+				orderDto.setEta(etaRequest.getEta());
+				orderDto.setEtaUpdatedTime(
+					    Optional.ofNullable(etaRequest.getEtaUpdateTime()).orElse(new Date())
+					);
+				orderDomainService.save(orderDto);
+
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			// User has to be intimated regarding the acceptance of the order
+
+			return new Response("200","Order ETA updated Successfully");
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while acccepting the order with orderId : " + etaRequest.getOrderId());
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
+	
+	
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER','SCOPE_CUSTOMER')")
+	@Operation(summary = "Should be called to fetch ETA of an order based on order id")
+	@GetMapping(path = "/fetchETA/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public OrderResponse fetchETA(@PathVariable String orderId) throws HHInternalException {
+		
+		log.debug("Received a valid request to update ETA of order with orderId : " + orderId);
+
+		try {
+			
+			OrderDTO orderDto = orderDomainService.findbyId(orderId);
+			
+			return new OrderResponse("200",orderDto);
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while acccepting the order with orderId : " + orderId);
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
+
+	
 	/***
 	 * Only users who are business users and their business id matches the request
 	 * business id are eligible to update the order
