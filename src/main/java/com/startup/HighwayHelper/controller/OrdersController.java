@@ -477,18 +477,18 @@ public class OrdersController {
 		}
 	}
 	
-	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_USER')")
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_USER','SCOPE_CUSTOMER')")
 	@Operation(summary = "Should be called to update ETA of an order based on order id")
 	@PostMapping(path = "/updateETA", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Response updateETA(@RequestBody ETARequest etaRequest) throws HHInternalException {
 		
-		log.debug("Received a valid request to update ETA of order with orderId : " + etaRequest.getOrderId());
+		log.info("Received a valid request to update ETA of order with orderId : " + etaRequest.getOrderId());
 
 		try {
 
 			OrderDTO orderDto = orderDomainService.findbyId(etaRequest.getOrderId());
 
-			if ( ! orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.COMPLETED.toString())) {
+			if ( orderDto!=null && ! orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.COMPLETED.toString())) {
 
 				orderDto.setEta(etaRequest.getEta());
 				orderDto.setEtaUpdatedTime(
