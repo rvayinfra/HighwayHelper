@@ -1,5 +1,6 @@
 package com.startup.HighwayHelper.mongo.service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -9,6 +10,7 @@ import com.startup.HighwayHelper.dto.OrderDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.OrderDBObject;
 import com.startup.HighwayHelper.mongo.template.OrderTemplate;
+import com.startup.HighwayHelper.response.OrderSummaryResponse;
 
 @Service
 public class OrderDomainService {
@@ -133,7 +135,30 @@ public class OrderDomainService {
 			throw e;
 		}
 	}
+	
+	public List<OrderSummaryResponse> getOrderSummaryReport(Date date, Date date2, String businessId, String groupby) throws HHDomainException{
 
+		try {
+
+			return orderTemplate.getOrderSummaryReport(date, date2,businessId, groupby);
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
+
+	public OrderSummaryResponse getOrderSummary(Date date, Date date2, String businessId) throws HHDomainException{
+
+		try {
+
+			return orderTemplate.getOrderSummary(date, date2,businessId);
+
+		} catch (HHDomainException e) {
+
+			throw e;
+		}
+	}
 
 
 	private OrderDTO transformToOrderDTO(OrderDBObject orderDBObject) {
@@ -150,6 +175,7 @@ public class OrderDomainService {
 		orderDTO.setCustomerName(orderDBObject.getCustomerName());
 		orderDTO.setDiscount(orderDBObject.getDiscount());
 		orderDTO.setFinalPrice(orderDBObject.getFinalPrice());
+		orderDTO.setGstPrice(orderDBObject.getGstPrice());
 		orderDTO.setItems(orderDBObject.getItems());
 		orderDTO.setOrderId(orderDBObject.getOrderId());
 		orderDTO.setOrderStatus(orderDBObject.getOrderStatus().toString());
@@ -179,6 +205,7 @@ public class OrderDomainService {
 		orderDBJ.setCustomerName(orderDTO.getCustomerName());
 		orderDBJ.setDiscount(orderDTO.getDiscount());
 		orderDBJ.setFinalPrice(orderDTO.getFinalPrice());
+		orderDBJ.setGstPrice(orderDTO.getGstPrice());
 		orderDBJ.setItems(orderDTO.getItems());
 		orderDBJ.setOrderId(orderDTO.getOrderId());
 		orderDBJ.setOrderStatus(Enum.valueOf(OrderDBObject.OrderStatus.class, orderDTO.getOrderStatus()));

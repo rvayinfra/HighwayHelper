@@ -38,6 +38,8 @@ public class OrderDBObject {
 	
 	private double price;
 	
+	private double gstPrice;
+	
 	private double discount;
 	
 	private double finalPrice;
@@ -82,6 +84,8 @@ public class OrderDBObject {
 		public static final String BUSINESSID = "businessId";
 		public static final String CREATEDDATETIME = "createdDateTime";
 		public static final String ORDERSTATUS = "orderStatus";
+		public static final String GSTPRICE= "gstPrice";
+		public static final String FINALPRICE= "finalPrice";
 		
 	}
 

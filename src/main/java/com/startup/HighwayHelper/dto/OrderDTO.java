@@ -32,6 +32,8 @@ public class OrderDTO {
 	
 	private double price;
 	
+	private double gstPrice;
+	
 	private double discount;
 	
 	private double finalPrice;

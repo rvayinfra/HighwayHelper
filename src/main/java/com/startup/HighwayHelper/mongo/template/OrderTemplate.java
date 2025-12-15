@@ -1,16 +1,33 @@
 package com.startup.HighwayHelper.mongo.template;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+
+import org.bson.Document;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
+import org.springframework.data.mongodb.core.aggregation.AggregationPipeline;
+import org.springframework.data.mongodb.core.aggregation.ComparisonOperators;
+import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
+import org.springframework.data.mongodb.core.aggregation.DateOperators;
+import org.springframework.data.mongodb.core.aggregation.GroupOperation;
+import org.springframework.data.mongodb.core.aggregation.MatchOperation;
+import org.springframework.data.mongodb.core.aggregation.ProjectionOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.OrderDBObject;
+import com.startup.HighwayHelper.mongo.model.OrderDBObject.OrderDBObjectPaths;
+import com.startup.HighwayHelper.response.OrderSummaryResponse;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+
 
 @Component
 public class OrderTemplate extends AbstractMongoTemplate {
@@ -184,4 +201,177 @@ public class OrderTemplate extends AbstractMongoTemplate {
 		return order;
 		
 	}
+	
+	public OrderSummaryResponse getOrderSummary(Date from, Date to, String businessId)
+			throws HHDomainException {
+
+		OrderSummaryResponse orderSummary = new OrderSummaryResponse();
+
+		try {
+
+			// Match stage: filter by date range and businessId
+			MatchOperation match = Aggregation.match(Criteria.where(OrderDBObjectPaths.CREATEDDATETIME).gte(from)
+					.lte(to).and(OrderDBObjectPaths.BUSINESSID).is(businessId));
+
+			// Project stage: groupDate + fields
+			ProjectionOperation project = Aggregation.project()
+					.and(OrderDBObjectPaths.FINALPRICE).as("orderAmount").and(OrderDBObjectPaths.ORDERSTATUS)
+					.as("orderStatus");
+
+			// Group stage: cancelled and non-cancelled orders
+			GroupOperation group = Aggregation.group()
+					// Cancelled orders
+					.sum(ConditionalOperators.when(ComparisonOperators.Eq.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+							.equalToValue(OrderDBObject.OrderStatus.REJECTED.name())).then(1).otherwise(0))
+					.as("cancelledOrdersCount")
+					.sum(ConditionalOperators
+							.when(ComparisonOperators.Eq.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+									.equalToValue(OrderDBObject.OrderStatus.REJECTED.name()))
+							.thenValueOf("orderAmount").otherwise(0))
+					.as("cancelledOrdersAmount")
+					// Non-cancelled orders
+					.sum(ConditionalOperators.when(ComparisonOperators.Ne.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+							.notEqualToValue(OrderDBObject.OrderStatus.REJECTED.name())).then(1).otherwise(0))
+					.as("ordersCount")
+					.sum(ConditionalOperators
+							.when(ComparisonOperators.Ne.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+									.notEqualToValue(OrderDBObject.OrderStatus.REJECTED.name()))
+							.thenValueOf("orderAmount").otherwise(0))
+					.as("ordersAmount");
+
+			// Final projection with calculations (safe rounding)
+			ProjectionOperation finalProjection = Aggregation.project().andExpression("round(ifNull(ordersAmount,0)*0.01)")
+					.as("ordersAmount").and("ordersCount").as("ordersCount").andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01)")
+					.as("cancelledOrdersAmount").and("cancelledOrdersCount").as("cancelledOrdersCount")
+					// Orders calculations
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95, 2)").as("orders.totalSales")
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10, 2)").as("orders.commission")
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95 * 0.05, 2)").as("orders.gst")
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 * 0.18, 2)").as("orders.commissionGst")
+					.andExpression(
+							"round(ifNull(ordersAmount,0)*0.01 * 0.95 - (ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
+					.as("orders.payout")
+					// Cancellations calculations
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95, 2)").as("cancellations.totalSales")
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10, 2)")
+					.as("cancellations.commission")
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.05, 2)").as("cancellations.gst")
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18, 2)")
+					.as("cancellations.commissionGst")
+					.andExpression(
+							"round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 - (ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
+					.as("cancellations.payout");
+
+			// Build aggregation pipeline
+			Aggregation aggregation = Aggregation.newAggregation(match, project, group, finalProjection);
+			System.out.println(aggregation);
+
+			// Execute aggregation (debugger-safe)
+			try {
+				orderSummary = mongoOps().aggregate(aggregation, OrderDBObject.class, OrderSummaryResponse.class)
+						.getUniqueMappedResult();
+			} catch (Exception mongoEx) {
+				// Print full MongoDB exception to console
+				mongoEx.printStackTrace();
+				throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+						"MongoDB aggregation failed: " + mongoEx.getMessage());
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+
+		return orderSummary;
+	}
+	
+	public List<OrderSummaryResponse> getOrderSummaryReport(Date from, Date to, String businessId, String groupBy)
+			throws HHDomainException {
+
+		List<OrderSummaryResponse> orderSummary = Collections.emptyList();
+
+		try {
+
+			// Decide date format
+			String dateFormat = "day".equalsIgnoreCase(groupBy) ? "%Y-%m-%d" : "%Y-%m";
+
+			// Match stage: filter by date range and businessId
+			MatchOperation match = Aggregation.match(Criteria.where(OrderDBObjectPaths.CREATEDDATETIME).gte(from)
+					.lte(to).and(OrderDBObjectPaths.BUSINESSID).is(businessId));
+
+			// Project stage: groupDate + fields
+			ProjectionOperation project = Aggregation.project()
+					.and(DateOperators.dateOf(OrderDBObjectPaths.CREATEDDATETIME).toString(dateFormat)).as("groupDate")
+					.and(OrderDBObjectPaths.FINALPRICE).as("orderAmount").and(OrderDBObjectPaths.ORDERSTATUS)
+					.as("orderStatus");
+
+			// Group stage: cancelled and non-cancelled orders
+			GroupOperation group = Aggregation.group("groupDate")
+					// Cancelled orders
+					.sum(ConditionalOperators.when(ComparisonOperators.Eq.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+							.equalToValue(OrderDBObject.OrderStatus.REJECTED.name())).then(1).otherwise(0))
+					.as("cancelledOrdersCount")
+					.sum(ConditionalOperators
+							.when(ComparisonOperators.Eq.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+									.equalToValue(OrderDBObject.OrderStatus.REJECTED.name()))
+							.thenValueOf("orderAmount").otherwise(0))
+					.as("cancelledOrdersAmount")
+					// Non-cancelled orders
+					.sum(ConditionalOperators.when(ComparisonOperators.Ne.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+							.notEqualToValue(OrderDBObject.OrderStatus.REJECTED.name())).then(1).otherwise(0))
+					.as("ordersCount")
+					.sum(ConditionalOperators
+							.when(ComparisonOperators.Ne.valueOf(OrderDBObjectPaths.ORDERSTATUS)
+									.notEqualToValue(OrderDBObject.OrderStatus.REJECTED.name()))
+							.thenValueOf("orderAmount").otherwise(0))
+					.as("ordersAmount");
+
+			// Final projection with calculations (safe rounding)
+			ProjectionOperation finalProjection = Aggregation.project().and("_id").as("period").andExpression("round(ifNull(ordersAmount,0)*0.01)")
+					.as("ordersAmount").and("ordersCount").as("ordersCount").andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01)")
+					.as("cancelledOrdersAmount").and("cancelledOrdersCount").as("cancelledOrdersCount")
+					// Orders calculations
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95, 2)").as("orders.totalSales")
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10, 2)").as("orders.commission")
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95 * 0.05, 2)").as("orders.gst")
+					.andExpression("round(ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 * 0.18, 2)").as("orders.commissionGst")
+					.andExpression(
+							"round(ifNull(ordersAmount,0)*0.01 * 0.95 - (ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
+					.as("orders.payout")
+					// Cancellations calculations
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95, 2)").as("cancellations.totalSales")
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10, 2)")
+					.as("cancellations.commission")
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.05, 2)").as("cancellations.gst")
+					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18, 2)")
+					.as("cancellations.commissionGst")
+					.andExpression(
+							"round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 - (ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
+					.as("cancellations.payout");
+
+			// Build aggregation pipeline
+			Aggregation aggregation = Aggregation.newAggregation(match, project, group, finalProjection);
+			System.out.println(aggregation);
+
+			// Execute aggregation (debugger-safe)
+			try {
+				orderSummary = mongoOps().aggregate(aggregation, OrderDBObject.class, OrderSummaryResponse.class)
+						.getMappedResults();
+			} catch (Exception mongoEx) {
+				// Print full MongoDB exception to console
+				mongoEx.printStackTrace();
+				throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+						"MongoDB aggregation failed: " + mongoEx.getMessage());
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+
+		return orderSummary;
+	}
+
 }

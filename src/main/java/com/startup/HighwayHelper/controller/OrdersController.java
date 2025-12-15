@@ -1,6 +1,9 @@
 package com.startup.HighwayHelper.controller;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -35,8 +38,10 @@ import com.startup.HighwayHelper.mongo.service.OrderDomainService;
 import com.startup.HighwayHelper.payment.RazorPayService;
 import com.startup.HighwayHelper.request.CreateOrderRequest;
 import com.startup.HighwayHelper.request.ETARequest;
+import com.startup.HighwayHelper.request.OrderSummaryRequest;
 import com.startup.HighwayHelper.response.CreateOrderResponse;
 import com.startup.HighwayHelper.response.OrderResponse;
+import com.startup.HighwayHelper.response.OrderSummaryResponse;
 import com.startup.HighwayHelper.response.OrdersListResponse;
 import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.security.config.User;
@@ -113,6 +118,7 @@ public class OrdersController {
 
 			// Save the order to DB
 			OrderDTO orderDto = transformToOrderDTO(createOrderRequest);
+			orderDto.setGstPrice(gstAmount);
 			orderDto.setOrderStatus(OrderDBObject.OrderStatus.CREATED.toString());
 			orderDto.setPaymentStatus(OrderDBObject.PaymentStatus.PENDING.toString());
 			orderDto.setCreatedDateTime(Date.from(Instant.now()));
@@ -236,6 +242,60 @@ public class OrdersController {
 		} catch (HHDomainException e) {
 
 			log.error("Exception occured while fetching new food orders for business Id : " + businessId);
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
+	
+	@Operation(summary = "Returns orders in the system for the requested restraunt which are in created status")
+	@PostMapping(path = "/getOrderSummary", produces = MediaType.APPLICATION_JSON_VALUE)
+	@PreAuthorize("hasAnyAuthority('SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
+	public OrderSummaryResponse  getOrderSummary(@RequestBody OrderSummaryRequest request) throws HHInternalException {
+
+		log.debug("Received a valid request to fetch new food orders for business Id : " + request.getBusinessId());
+		
+		 OrderSummaryResponse response=null;
+		try {
+	        	response=orderDomainService.getOrderSummary(request.getFromDate(), request.getToDate(), request.getBusinessId());
+						
+				return response;
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while fetching summary for business Id : " + request.getBusinessId());
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
+	
+	@Operation(summary = "Returns orders in the system for the requested restraunt which are in created status")
+	@PostMapping(path = "/getOrderSummaryReport", produces = MediaType.APPLICATION_JSON_VALUE)
+	@PreAuthorize("hasAnyAuthority('SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER','SCOPE_RESTAURANT_MANAGER')")
+	public List<OrderSummaryResponse> getOrderSummaryReport(@RequestBody OrderSummaryRequest request) throws HHInternalException {
+
+		log.debug("Received a valid request to fetch new food orders for business Id : " + request.getBusinessId());
+		
+		 List<OrderSummaryResponse> response=null;
+		try {
+
+			LocalDate from = request.getFromDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+	        LocalDate to   = request.getToDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+	        String businessId = request.getBusinessId();
+
+	        long daysDiff = ChronoUnit.DAYS.between(from, to) + 1; // inclusive
+
+	        if (daysDiff <= 31) {
+	        	response=orderDomainService.getOrderSummaryReport(request.getFromDate(), request.getToDate(), businessId,"day");
+	        }else {
+	        	response=orderDomainService.getOrderSummaryReport(request.getFromDate(), request.getToDate(), businessId,"month");
+
+	        }
+						
+				return response;
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while fetching summary for business Id : " + request.getBusinessId());
 			throw new HHInternalException(
 					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
