@@ -1,23 +1,20 @@
 package com.startup.HighwayHelper.mongo.template;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
-import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
-import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
-import org.springframework.data.mongodb.core.aggregation.AggregationPipeline;
 import org.springframework.data.mongodb.core.aggregation.ComparisonOperators;
 import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
 import org.springframework.data.mongodb.core.aggregation.DateOperators;
 import org.springframework.data.mongodb.core.aggregation.GroupOperation;
 import org.springframework.data.mongodb.core.aggregation.MatchOperation;
 import org.springframework.data.mongodb.core.aggregation.ProjectionOperation;
+import org.springframework.data.mongodb.core.aggregation.SortOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
@@ -158,13 +155,15 @@ public class OrderTemplate extends AbstractMongoTemplate {
 	 * @return
 	 * @throws HHDomainException 
 	 */
-	public List<OrderDBObject> findNewOrdersByBusinessId(String businessId) throws HHDomainException{
+	public List<OrderDBObject> findNewOrdersByBusinessId(String businessId,Instant ordersAfterTime) throws HHDomainException{
 		
 		List<OrderDBObject> orders = null;
 		try {
 			Criteria criteria = new Criteria().andOperator(
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.BUSINESSID).is(businessId),
-					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS).is(OrderDBObject.OrderStatus.CREATED));
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS).in(OrderDBObject.OrderStatus.CREATED),
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.PAYMENTSTATUS).in(OrderDBObject.PaymentStatus.SUCCCESSFULL),
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME).gt(ordersAfterTime));
 
 			Query query = new Query(criteria);
 			Sort sort = Sort.by(Sort.Order.asc(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME));
@@ -340,7 +339,7 @@ public class OrderTemplate extends AbstractMongoTemplate {
 							"round(ifNull(ordersAmount,0)*0.01 * 0.95 - (ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
 					.as("orders.payout")
 					// Cancellations calculations
-					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95, 2)").as("cancellations.totalSales")
+					/*.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95, 2)").as("cancellations.totalSales")
 					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10, 2)")
 					.as("cancellations.commission")
 					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.05, 2)").as("cancellations.gst")
@@ -348,10 +347,12 @@ public class OrderTemplate extends AbstractMongoTemplate {
 					.as("cancellations.commissionGst")
 					.andExpression(
 							"round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 - (ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
-					.as("cancellations.payout");
-
+					.as("cancellations.payout")*/;
+			
+			SortOperation sort = Aggregation.sort(Sort.by(Sort.Direction.DESC, "_id")); 
+			
 			// Build aggregation pipeline
-			Aggregation aggregation = Aggregation.newAggregation(match, project, group, finalProjection);
+			Aggregation aggregation = Aggregation.newAggregation(match, project, group, sort, finalProjection);
 			System.out.println(aggregation);
 
 			// Execute aggregation (debugger-safe)

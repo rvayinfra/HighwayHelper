@@ -2,9 +2,7 @@ package com.startup.HighwayHelper.mongo.model;
 
 import java.util.Date;
 import java.util.List;
-
 import org.springframework.data.annotation.Id;
-
 import lombok.Data;
 
 @Data
@@ -86,6 +84,7 @@ public class OrderDBObject {
 		public static final String ORDERSTATUS = "orderStatus";
 		public static final String GSTPRICE= "gstPrice";
 		public static final String FINALPRICE= "finalPrice";
+		public static final String PAYMENTSTATUS = "paymentStatus";
 		
 	}
 

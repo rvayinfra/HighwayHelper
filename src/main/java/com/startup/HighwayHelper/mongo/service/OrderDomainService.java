@@ -1,6 +1,6 @@
 package com.startup.HighwayHelper.mongo.service;
 
-import java.time.LocalDate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -107,12 +107,12 @@ public class OrderDomainService {
 		}
 	}
 
-	public List<OrderDTO> findNewOrdersByBusinessId(String businessId) throws HHDomainException{
+	public List<OrderDTO> findNewOrdersByBusinessId(String businessId,Instant ordersAfter) throws HHDomainException{
 
 		try {
 
 			List<OrderDTO> orderList = new ArrayList<>();
-			orderTemplate.findNewOrdersByBusinessId(businessId).forEach((orderDBObj) -> {
+			orderTemplate.findNewOrdersByBusinessId(businessId,ordersAfter).forEach((orderDBObj) -> {
 				orderList.add(transformToOrderDTO(orderDBObj));
 			});
 			return orderList;
