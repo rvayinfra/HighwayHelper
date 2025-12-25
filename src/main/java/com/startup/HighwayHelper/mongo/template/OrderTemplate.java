@@ -204,7 +204,7 @@ public class OrderTemplate extends AbstractMongoTemplate {
 	public OrderSummaryResponse getOrderSummary(Date from, Date to, String businessId)
 			throws HHDomainException {
 
-		OrderSummaryResponse orderSummary = new OrderSummaryResponse();
+		OrderSummaryResponse orderSummary = null;
 
 		try {
 
@@ -282,7 +282,7 @@ public class OrderTemplate extends AbstractMongoTemplate {
 					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
 		}
 
-		return orderSummary;
+		return orderSummary!=null?orderSummary:new OrderSummaryResponse();
 	}
 	
 	public List<OrderSummaryResponse> getOrderSummaryReport(Date from, Date to, String businessId, String groupBy)
