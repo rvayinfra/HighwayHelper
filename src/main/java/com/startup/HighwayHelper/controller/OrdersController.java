@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -261,6 +262,39 @@ public class OrdersController {
 		} catch (HHDomainException e) {
 
 			log.error("Exception occured while fetching new food orders for business Id : " + businessId);
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
+	
+	
+	@Operation(summary = "Returns orders in the system for the requested user which are in not in completed status")
+	@GetMapping(path = "/fetchCurrentOrders", produces = MediaType.APPLICATION_JSON_VALUE)
+	@PreAuthorize("hasAnyAuthority('SCOPE_CUSTOMER')")
+	public OrdersListResponse getCurrentFoodOrders() throws HHInternalException {
+
+		try {
+			
+			String customerId = jwtUtils.getUserDetailsFromContext().getUserId();
+			
+			log.debug("Received a valid request to fetch current orders for customer Id : " + customerId);
+
+			OrderDTO order =  orderDomainService.findRunningOrderByCustomerID(customerId);
+			
+			if (order != null) {
+				OrdersListResponse response = new OrdersListResponse();
+				response.setOrdersList(Arrays.asList(order));
+				return response;
+				
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.NO_CURRENT_ORDERS_CODE,
+						HighwayHelperConstants.NO_CURRENT_ORDERS_MESSAGE);
+			}
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while fetching current food orders for customer Id : " + jwtUtils.getUserDetailsFromContext().getUserId());
 			throw new HHInternalException(
 					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}

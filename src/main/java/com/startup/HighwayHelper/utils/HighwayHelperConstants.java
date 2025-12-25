@@ -114,6 +114,10 @@ public class HighwayHelperConstants {
 	// OTP SENT SUCCESSFULLY
 	public static String OTP_VERIFICATION_FAILED_CODE = "34";
 	public static String OTP_VERIFICATION_FAILED_MESSAGE = "OTP verification failed. Kindly enter valid otp";
+	
+	//No current orders for customer
+	public static String NO_CURRENT_ORDERS_CODE = "35";
+	public static String NO_CURRENT_ORDERS_MESSAGE = "No current orders present for the customer";
 
 	public static String HH_AUTHENTICATION_ERROR_AUTHORIZATION_HEADER_NOT_SUPPLIED = "Authorization Header not supplied or Token did not start with Bearer";
 	public static String HH_AUTHENTICATION_ERROR_JWTEXPIRED = "The supplied JWT Token is expired";

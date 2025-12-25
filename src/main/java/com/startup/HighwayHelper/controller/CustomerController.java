@@ -17,21 +17,26 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.google.maps.errors.ApiException;
 import com.startup.HighwayHelper.dto.BusinessDTO;
+import com.startup.HighwayHelper.dto.OrderDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.maps.GDMService;
 import com.startup.HighwayHelper.maps.GMServices;
+import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
 import com.startup.HighwayHelper.mongo.model.GetBusinessListRequest;
 import com.startup.HighwayHelper.mongo.model.Location;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
+import com.startup.HighwayHelper.mongo.service.OrderDomainService;
 import com.startup.HighwayHelper.request.CustomerSignUpRequest;
 import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.CustomerSignInResponse;
 import com.startup.HighwayHelper.response.CustomerSignUpResponse;
+import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.service.CustomerAuthService;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.JWTUtils;
 import com.startup.HighwayHelper.utils.Roles;
 import com.startup.HighwayHelper.validator.PhoneNumber;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,12 +56,18 @@ public class CustomerController {
 
 	@Autowired
 	BusinessDomainService businessDomainService;
+	
+	@Autowired
+	OrderDomainService orderDomainService;
 
 	@Autowired
 	GMServices gmServices;
 	
 	@Autowired
 	GDMService gdmServices;
+	
+	@Autowired
+	JWTUtils jwtUtils;
 
 	@Operation(summary = "Should be called to create a customer. This api would trigger an otp which has to be validated in consequtive call  to validate otp api")
 	@PostMapping(path = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -184,6 +195,8 @@ public class CustomerController {
 		List<BusinessDTO> businessDTOList = new ArrayList<>();
 		try {
 			businessDTOList = businessDomainService.findNearByBusinessesByLocation(longitude, latitude);
+			
+			businessDTOList = includeBusinessOfRunningOrder(businessDTOList, jwtUtils.getUserDetailsFromContext().getUserId());
 
 			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
 
@@ -226,7 +239,9 @@ public class CustomerController {
 				});
 			});
 			
-			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, filteredBusinessList);
+			List<BusinessDTO> updatedfilteredBusinessList = includeBusinessOfRunningOrder(businessDTOList, jwtUtils.getUserDetailsFromContext().getUserId());
+			
+			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, updatedfilteredBusinessList);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while getting businessList for locations :  " + request.getBoundaries()
@@ -242,4 +257,36 @@ public class CustomerController {
 		// verification
 		return true;
 	}
+	
+
+	private List<BusinessDTO> includeBusinessOfRunningOrder(List<BusinessDTO> businessList, String customerId) {
+
+	    try {
+	        OrderDTO runningOrder = orderDomainService.findRunningOrderByCustomerID(customerId);
+
+	        if (runningOrder != null && runningOrder.getBusinessId() != null && customerId != null) {
+
+	            String businessId = runningOrder.getBusinessId();
+
+	            BusinessDBObject business = businessDomainService.findBusinessbyId(businessId);
+	            if (business != null) {
+	                BusinessDTO dto = businessDomainService.transformToBusinessDTO(business);
+
+	                // avoid duplicates
+	                boolean alreadyPresent = businessList.stream()
+	                        .anyMatch(b -> b.getId().equals(dto.getId()));
+
+	                if (!alreadyPresent) {
+	                    businessList.add(dto);
+	                }
+	            }
+	        }
+	    } catch (HHDomainException e) {
+	        log.error("Exception occurred while getting business for running order of customer {}: {}",
+	                  customerId, e.getMessage());
+	    }
+
+	    return businessList;
+	}
+
 }

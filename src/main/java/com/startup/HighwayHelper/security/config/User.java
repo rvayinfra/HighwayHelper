@@ -9,4 +9,7 @@ public class User {
 	
 	//Will be populated only for business roles
 	private String businessId;
+	
+	//will be populated only for customers
+	private String userId;
 }
