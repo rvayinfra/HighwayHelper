@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +43,7 @@ import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.UserDomainService;
+import com.startup.HighwayHelper.request.MenuItemListReuest;
 import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.response.Category;
 import com.startup.HighwayHelper.response.MenuItemList;
@@ -124,6 +126,68 @@ public class BusinessController {
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with name: "
 					+ menuItemRequest.getName() + "with message " + e.getMessage());
+			throw new HHDomainException(e.getCode(), e.getMessage());
+		}
+
+	}
+	
+	@PostMapping(path = "/addMenuItemList/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuItemUpdateResponse addMenuItemList(@PathVariable String businessId,
+			@RequestBody @Valid MenuItemListReuest menuItemListRequest) throws UserSignUpException, HHDomainException {
+
+		log.debug("Received a valid request to addMenuItem list for business: " + businessId );
+		MenuItem menuItem = null;
+		try {
+			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+			String user = authentication.getName();
+
+			log.info("logged in User" + user);
+
+			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+			if (businessDBObjet == null) {
+				return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			} else if (businessDBObjet.getApprovalStatus() != null
+					&& businessDBObjet.getApprovalStatus().equals(HighwayHelperConstants.APPROVED)) {
+				
+				//If the user in request is Restrunt owner he should be able edit only his Business.
+				if(!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+					
+					return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+							HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+				}
+				
+				if(!CollectionUtils.isEmpty(menuItemListRequest.getMenuList())) {
+					
+				for (MenuItemRequest menuItemRequest : menuItemListRequest.getMenuList()) {
+				try {
+					menuItem = businessDomainService.addMenuItem(menuItemRequest, businessDBObjet);
+
+					log.debug("MenuItem added successfully for business: " + businessId + " with name: "
+							+ menuItemRequest.getName());
+					}catch (HHDomainException e) {
+						log.error("Exception occured while onBoardBusiness for business: " + businessId + " with name: "
+								+ menuItemRequest.getName() + "with message " + e.getMessage());
+						throw new HHDomainException(e.getCode(), e.getMessage());
+					}
+				}
+					
+				}			
+
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE,
+						businessId, menuItem.getId(),
+						HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
+
+			} else {
+				// Approval status is pending or not available
+				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_CODE, businessId,
+						null, HighwayHelperConstants.HH_RESTRAUNT_APPROVAL_PENDING_MESSAGE);
+			}
+
+		} catch (HHDomainException e) {
+			log.error("Exception occured while adding menuList for business: " + businessId + "with message " + e.getMessage());
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 

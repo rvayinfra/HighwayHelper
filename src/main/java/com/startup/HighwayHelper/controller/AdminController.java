@@ -79,7 +79,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @RestController
 @Slf4j
-@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_MANAGER')")
+@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_MANAGER','SCOPE_RESTAURANT_OWNER')")
 public class AdminController {
 
 	@Autowired
@@ -195,14 +195,15 @@ public class AdminController {
 
 			log.info("logged in User" + user);
 			if (isRestaurant) {
-				Optional.ofNullable(businessDBObjet.getBusinessUsers()).orElseGet(() -> {
+			List<String> businessUsers=	Optional.ofNullable(businessDBObjet.getBusinessUsers()).orElseGet(() -> {
 					List<String> newList = new ArrayList<>();
 					businessDBObjet.setBusinessUsers(newList);
 					return newList;
-				}).add(userDBObject.getId());
+				});
+				businessUsers.add(userDBObject.getId());
 				Map<String, Object> updateMap = new HashMap<>();
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS,
-						Arrays.asList(userDBObject.getId()));
+						businessUsers);
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new Date());
 				// Saving the new collection to DB
 
