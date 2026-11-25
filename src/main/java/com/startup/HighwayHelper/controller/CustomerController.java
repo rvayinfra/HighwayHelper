@@ -21,7 +21,7 @@ import com.startup.HighwayHelper.dto.OrderDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.maps.GDMService;
-import com.startup.HighwayHelper.maps.GMServices;
+//import com.startup.HighwayHelper.maps.GMServices;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
 import com.startup.HighwayHelper.mongo.model.GetBusinessListRequest;
@@ -33,7 +33,6 @@ import com.startup.HighwayHelper.request.CustomerSignUpRequest;
 import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.CustomerSignInResponse;
 import com.startup.HighwayHelper.response.CustomerSignUpResponse;
-import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.service.CustomerAuthService;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
@@ -60,8 +59,8 @@ public class CustomerController {
 	@Autowired
 	OrderDomainService orderDomainService;
 
-	@Autowired
-	GMServices gmServices;
+//	@Autowired
+//	GMServices gmServices;
 	
 	@Autowired
 	GDMService gdmServices;
@@ -109,7 +108,7 @@ public class CustomerController {
 		return response;
 	}
 
-	@GetMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@GetMapping(path = "/login", produces = MediaType.APPLICATION_JSON_VALUE)
 	public CustomerSignInResponse login(@RequestParam @PhoneNumber BigInteger mobileNumber)
 			throws UserSignUpException, HHDomainException {
 
@@ -142,11 +141,11 @@ public class CustomerController {
 	}
 
 	@Operation(summary = "Should be called to validate the otp which is sent over message")
-	@PostMapping(path = "/validateOtp", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(path = "/validateOtp", produces = MediaType.APPLICATION_JSON_VALUE)
 	public CustomerSignUpResponse validateOtp(@RequestParam String userId, @RequestParam String otp)
 			throws UserSignUpException, HHDomainException {
 
-		log.debug("Received a valid request for verify otp for user ID : " + userId);
+		log.info("Received a valid request for verify otp for user ID : " + userId);
 
 		CustomerDBObject cd = null;
 		CustomerSignUpResponse response = new CustomerSignUpResponse();
@@ -180,10 +179,11 @@ public class CustomerController {
 		}
 		response.setUserId(cd.getId());
 		response.setDeviceId(cd.getDeviceId());
+		response.setUserName(cd.getFirstName());
 		return response;
 	}
 
-	@GetMapping(path = "/fetchToken", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@GetMapping(path = "/fetchToken", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Object login(@RequestParam String userId, @RequestParam String deviceId) {
 
 		return customerAuthService.processLogin(userId, deviceId);
@@ -217,7 +217,13 @@ public class CustomerController {
 			//Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.
 			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries());
 
-			List<Location> locList= gdmServices.getNearbyLocations(businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList(),request.getOrigin(), request.getDestination());
+			List<Location> locList = new ArrayList<>();
+			try {
+				locList = gdmServices.getNearbyLocations(businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList(),request.getOrigin(), request.getDestination());
+			} catch (Exception e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}
 			System.out.println("locList: "+ locList);
 			// Commenting this untill we fix the issue noticed with the implementation of Google matrix api
 			//Filters out locations with the help of google maps with on the way calculator

@@ -1,6 +1,8 @@
 package com.startup.HighwayHelper.mongo.template;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -161,7 +163,7 @@ public class OrderTemplate extends AbstractMongoTemplate {
 		try {
 			Criteria criteria = new Criteria().andOperator(
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.BUSINESSID).is(businessId),
-					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS).in(OrderDBObject.OrderStatus.CREATED),
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS).in(OrderDBObject.OrderStatus.CREATED.name()),
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.PAYMENTSTATUS).in(OrderDBObject.PaymentStatus.SUCCCESSFULL),
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME).gt(ordersAfterTime));
 
@@ -183,10 +185,25 @@ public class OrderTemplate extends AbstractMongoTemplate {
 		
 		OrderDBObject order = null;
 		try {
+			ZoneId zoneId = ZoneId.systemDefault();
+
+			Date startOfToday = Date.from(
+			        LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant()
+			);
+
+			Date endOfToday = Date.from(
+			        LocalDate.now(zoneId).plusDays(1).atStartOfDay(zoneId).toInstant()
+			);
+
 			Criteria criteria = new Criteria().andOperator(
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.CUSTOMERID).is(customerID),
 					//Condition filtering out the non completed orders
-					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS).nin(Arrays.asList(OrderDBObject.OrderStatus.COMPLETED)));
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS)
+					.nin(Arrays.asList(OrderDBObject.OrderStatus.COMPLETED.name(),
+							OrderDBObject.OrderStatus.REJECTED.name())),
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME)
+	                .gte(startOfToday)
+	                .lt(endOfToday));
 
 			Query query = new Query(criteria).limit(1);
 			Sort sort = Sort.by(Sort.Order.asc(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME));
@@ -251,15 +268,16 @@ public class OrderTemplate extends AbstractMongoTemplate {
 							"round(ifNull(ordersAmount,0)*0.01 * 0.95 - (ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(ordersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
 					.as("orders.payout")
 					// Cancellations calculations
-					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95, 2)").as("cancellations.totalSales")
-					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10, 2)")
-					.as("cancellations.commission")
-					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.05, 2)").as("cancellations.gst")
-					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18, 2)")
-					.as("cancellations.commissionGst")
-					.andExpression(
-							"round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 - (ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
-					.as("cancellations.payout");
+//					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95, 2)").as("cancellations.totalSales")
+//					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10, 2)")
+//					.as("cancellations.commission")
+//					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.05, 2)").as("cancellations.gst")
+//					.andExpression("round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18, 2)")
+//					.as("cancellations.commissionGst")
+//					.andExpression(
+//							"round(ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 - (ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 + ifNull(cancelledOrdersAmount,0)*0.01 * 0.95 * 0.10 * 0.18), 2)")
+//					.as("cancellations.payout")
+					;
 
 			// Build aggregation pipeline
 			Aggregation aggregation = Aggregation.newAggregation(match, project, group, finalProjection);

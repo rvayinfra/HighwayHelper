@@ -1,5 +1,7 @@
 package com.startup.HighwayHelper.controller;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -46,6 +48,7 @@ import com.startup.HighwayHelper.request.ETARequest;
 import com.startup.HighwayHelper.request.OrderSummaryRequest;
 import com.startup.HighwayHelper.response.CreateOrderResponse;
 import com.startup.HighwayHelper.response.OrderResponse;
+import com.startup.HighwayHelper.response.OrderStatusResponse;
 import com.startup.HighwayHelper.response.OrderSummaryResponse;
 import com.startup.HighwayHelper.response.OrdersListResponse;
 import com.startup.HighwayHelper.response.Response;
@@ -123,7 +126,8 @@ public class OrdersController {
 			double finalPrice = createOrderRequest.getFinalPrice();
 			double gstAmount = (finalPrice * gstRate) / 100;
 			double finalPayAmount = (finalPrice + gstAmount) * 100;
-
+			BigDecimal x = new BigDecimal(finalPayAmount);
+			BigDecimal rounded = x.setScale(0, RoundingMode.HALF_UP);
 			// Save the order to DB
 			OrderDTO orderDto = transformToOrderDTO(createOrderRequest);
 			orderDto.setGstPrice(gstAmount);
@@ -136,7 +140,7 @@ public class OrdersController {
 			orderDto = orderDomainService.save(orderDto);
 
 			// Create order with 3rd party API for the payment transaction ??Yet to be done
-			String paymentID = razorPayService.createRazorPayTrasaction(finalPayAmount, orderDto.getOrderId());
+			String paymentID = razorPayService.createRazorPayTrasaction(rounded, orderDto.getOrderId());
 
 			orderDto.setPaymentId(paymentID);
 			orderDto.setFinalPrice(finalPayAmount);
@@ -605,6 +609,35 @@ public class OrdersController {
 	}
 
 	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_USER','SCOPE_CUSTOMER')")
+	@Operation(summary = "Should be called to order status of an order based on order id")
+	@GetMapping(path = "/fetchOrderStatus/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public OrderStatusResponse fetchOrderStatus(@PathVariable String orderId) throws HHInternalException {
+
+		log.info("Received a valid request to status of order with orderId : " + orderId);
+
+		try {
+
+			OrderDTO orderDto = orderDomainService.findbyId(orderId);
+
+			if (orderDto != null) {
+
+				return new OrderStatusResponse("200", orderId, orderDto.getOrderStatus(),
+						"order status fetched successfully");
+
+			} else {
+				return new OrderStatusResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, orderId,
+						orderDto.getOrderStatus(), HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+			// User has to be intimated regarding the acceptance of the order
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while fetching the order status with orderId : " + orderId);
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
+	
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_USER','SCOPE_CUSTOMER')")
 	@Operation(summary = "Should be called to update ETA of an order based on order id")
 	@PostMapping(path = "/updateETA", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Response updateETA(@RequestBody ETARequest etaRequest) throws HHInternalException {
@@ -659,6 +692,45 @@ public class OrdersController {
 					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
 	}
+	
+
+	@Operation(summary = "Returns orders in the system for the requested restraunt which are in created status")
+	@GetMapping(path = "/getOrderHistory/{customerId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	@PreAuthorize("hasAnyAuthority('SCOPE_SUPERUSER','SCOPE_CUSTOMER')")
+	public OrdersListResponse getFoodOrderHistory(@PathVariable String customerId) throws HHInternalException {
+
+		log.debug("Received a valid request to fetch food orders for customer Id : " + customerId);
+
+		try {
+
+			if (isUserEligibleTogetOrder(customerId)) {
+
+				OrdersListResponse orderListResponse = new OrdersListResponse();
+				
+				orderListResponse.setOrdersList(
+						orderDomainService.findAllbyCustomerID(customerId));
+
+				// Remove verification code for orders in response as the restraunts should not
+				// view the code
+				if (orderListResponse.getOrdersList() != null) {
+					orderListResponse.getOrdersList().forEach(order -> order.setVerificationCode(0));
+				}
+				
+				return orderListResponse;
+				
+			} else {
+
+				throw new HHDomainException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+			}
+
+		} catch (HHDomainException e) {
+
+			log.error("Exception occured while fetching new orders for customer Id : " + customerId);
+			throw new HHInternalException(
+					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
+		}
+	}
 
 	/***
 	 * Only users who are business users and their business id matches the request
@@ -678,6 +750,23 @@ public class OrdersController {
 
 			return true;
 		} else {
+			return false;
+		}
+	}
+	
+	private boolean isUserEligibleTogetOrder(String customerID) {
+
+		// Get the user from context and check whether the user belongs to same
+		// restraunt or not
+		User user = jwtUtils.getUserDetailsFromContext();
+
+		// Futher conditions like role should be added here
+		if (user.getUserId() != null && user.getUserId().equals(customerID)) {
+
+			return true;
+		} else if(jwtUtils.isAdminOrSuperUser()){
+			return true;
+		}else {
 			return false;
 		}
 	}
@@ -782,10 +871,15 @@ public class OrdersController {
 			if (orderItem.getId().equals(menuItem.getId())) {
 
 				// Check the prices
-				if (menuItem.getPrice() == orderItem.getPricePerItem()) {
+				if (!orderItem.isIshalfPlate() && menuItem.getPrice() == orderItem.getPricePerItem()) {
 
 					// Check the total price
 
+					if ((orderItem.getPricePerItem()) * (orderItem.getQuantity()) == orderItem.getPrice()) {
+
+						isValid = true;
+					}
+				}else if(orderItem.isIshalfPlate() && menuItem.getHalfPlatePrice() == orderItem.getPricePerItem()){
 					if ((orderItem.getPricePerItem()) * (orderItem.getQuantity()) == orderItem.getPrice()) {
 
 						isValid = true;

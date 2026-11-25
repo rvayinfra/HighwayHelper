@@ -31,12 +31,12 @@ public class SecurityFilterConfiguration {
 
 	private static final String[] AUTH_WHITELIST = { "/login", 
 			"/customer/signup", "/customer/validateOtp","/customer/fetchToken",
-			"/customer/login",
+			"/customer/login","/ping",
 			"/pdf/*"
 			,"/swagger-ui*","/swagger-ui/**","/v3/api-docs/**","/swagger-resources/**","/swagger-resources",
 			"/isUserNameAvailable" , "/updatePassword" };
 
-	private static final String[] AUTH_USER = { "/ping" };
+	private static final String[] AUTH_USER = { "/customer/getBusinessList" };
 
 	@Bean
 	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {

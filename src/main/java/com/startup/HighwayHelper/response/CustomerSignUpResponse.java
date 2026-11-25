@@ -13,6 +13,7 @@ public class CustomerSignUpResponse {
 	String message;
 	String userId;
 	String deviceId;
+	String userName;
 	
 	public CustomerSignUpResponse(String code, String message) {
 		super();

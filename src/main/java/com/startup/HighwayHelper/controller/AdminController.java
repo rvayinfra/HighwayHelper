@@ -180,7 +180,7 @@ public class AdminController {
 			if (reason != null) {
 				throw new UserSignUpException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, reason);
 			}
-			boolean isRestaurant = userSignUpRequest.getBusinessType().equals(BusinessTypes.RESTURANT.name());
+			boolean isRestaurant = userSignUpRequest.getBusinessType().equalsIgnoreCase(BusinessTypes.RESTURANT.name());
 			BusinessDBObject businessDBObjet = businessDomainService
 					.findBusinessbyId(userSignUpRequest.getBusinessId());
 			if (businessDBObjet == null) {
@@ -195,6 +195,7 @@ public class AdminController {
 
 			log.info("logged in User" + user);
 			if (isRestaurant) {
+				log.info("Attaching business user: " + userSignUpRequest.getUserName()+" to business "+userSignUpRequest.getBusinessId());
 			List<String> businessUsers=	Optional.ofNullable(businessDBObjet.getBusinessUsers()).orElseGet(() -> {
 					List<String> newList = new ArrayList<>();
 					businessDBObjet.setBusinessUsers(newList);
@@ -211,7 +212,7 @@ public class AdminController {
 
 			}
 
-			log.debug("Business User saved successfully, User :" + userSignUpRequest);
+			log.info("Business User saved successfully, User :" + userSignUpRequest);
 
 		} catch (HHDomainException e) {
 

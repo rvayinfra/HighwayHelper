@@ -1,9 +1,10 @@
 package com.startup.HighwayHelper.utils;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
 
@@ -16,57 +17,98 @@ import javax.imageio.stream.ImageOutputStream;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.luciad.imageio.webp.WebPWriteParam;
-
 @Service
 public class ServiceHelperUtils {
 
 	public InputStream convertToWebPStream(MultipartFile inputFile) {
-        try {
-            // Validate input
-            if (inputFile == null || inputFile.isEmpty()) {
-                throw new IllegalArgumentException("Invalid file type. Only JPG/JPEG is supported.");
-            }
-            BufferedImage inputImage = ImageIO.read(inputFile.getInputStream());
-                // Get the WebP writer
-                Iterator<ImageWriter> writers = ImageIO.getImageWritersByMIMEType("image/webp");
-                if (!writers.hasNext()) {
-                    throw new IllegalStateException("No WebP writer found.");
-                }
-                ImageWriter writer = writers.next();
+	    try {
+	        if (inputFile == null || inputFile.isEmpty()) {
+	            throw new IllegalArgumentException("Invalid image file");
+	        }
 
-                // Create an ImageWriteParam for WebP
-                ImageWriteParam writeParam = writer.getDefaultWriteParam();
+	        // 1️⃣ Read image
+	        BufferedImage original = ImageIO.read(inputFile.getInputStream());
+	        if (original == null) {
+	            throw new IllegalArgumentException("Unsupported image format");
+	        }
 
-                // Check if compression is supported
-                if (writeParam.canWriteCompressed()) {
-                    writeParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                    // Set compression type explicitly (required for some formats)
-                    String[] compressionTypes = writeParam.getCompressionTypes();
-                    if (compressionTypes != null && compressionTypes.length > 0) {
-                        writeParam.setCompressionType(compressionTypes[0]);
-                    }
-                    writeParam.setCompressionQuality(0.6f); // Set quality (0.0 - 1.0)
+	        // 2️⃣ Resize to safe dimensions (IMPORTANT)
+	        int maxWidth = 1280;
+	        int maxHeight = 1280;
 
-                   
-                }
+	        BufferedImage resized = resize(original, maxWidth, maxHeight);
 
-                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                try (ImageOutputStream ios = ImageIO.createImageOutputStream(outputStream)) {
-                    writer.setOutput(ios);
+	        // Help GC early
+	        original.flush();
 
-                    // Write the image
-                    writer.write(null, new IIOImage(inputImage, null, null), writeParam);
-                } finally {
-                    writer.dispose(); // Dispose the writer
-                }
+	        // 3️⃣ Get WebP writer
+	        Iterator<ImageWriter> writers = ImageIO.getImageWritersByMIMEType("image/webp");
+	        if (!writers.hasNext()) {
+	            throw new IllegalStateException("No WebP writer found");
+	        }
+	        ImageWriter writer = writers.next();
 
-                // Return the WebP data as InputStream
-                return new ByteArrayInputStream(outputStream.toByteArray());
-            } catch (Exception e) {
-                throw new RuntimeException("Failed to convert image to WebP format", e);
-            }
-        }
+	        ImageWriteParam writeParam = writer.getDefaultWriteParam();
+	        if (writeParam.canWriteCompressed()) {
+	            writeParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+	            String[] compressionTypes = writeParam.getCompressionTypes();
+	            if (compressionTypes != null && compressionTypes.length > 0) {
+	                writeParam.setCompressionType(compressionTypes[0]); // REQUIRED
+	            }
+	            writeParam.setCompressionQuality(0.6f);
+	        }
+
+	        // 4️⃣ Write WebP
+	        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+	        try (ImageOutputStream ios = ImageIO.createImageOutputStream(baos)) {
+	            writer.setOutput(ios);
+	            writer.write(null, new IIOImage(resized, null, null), writeParam);
+	        } finally {
+	            writer.dispose();
+	            resized.flush();
+	        }
+
+	        return new ByteArrayInputStream(baos.toByteArray());
+
+	    } catch (Exception e) {
+	        throw new RuntimeException("Failed to convert image to WebP", e);
+	    }
+	}
+
+	private BufferedImage resize(BufferedImage original, int maxWidth, int maxHeight) {
+	    int width = original.getWidth();
+	    int height = original.getHeight();
+
+	    double scale = Math.min(
+	            (double) maxWidth / width,
+	            (double) maxHeight / height
+	    );
+
+	    if (scale >= 1.0) {
+	        return original; // no resize needed
+	    }
+
+	    int newWidth = (int) (width * scale);
+	    int newHeight = (int) (height * scale);
+
+	    BufferedImage resized = new BufferedImage(
+	            newWidth,
+	            newHeight,
+	            BufferedImage.TYPE_INT_RGB
+	    );
+
+	    Graphics2D g2d = resized.createGraphics();
+	    g2d.setRenderingHint(
+	            RenderingHints.KEY_INTERPOLATION,
+	            RenderingHints.VALUE_INTERPOLATION_BILINEAR
+	    );
+	    g2d.drawImage(original, 0, 0, newWidth, newHeight, null);
+	    g2d.dispose();
+
+	    return resized;
+	}
+
+	
 	public String replaceExtension(String fileName) {
         if (fileName == null || !fileName.contains(".")) {
             throw new IllegalArgumentException("Invalid file name: " + fileName);

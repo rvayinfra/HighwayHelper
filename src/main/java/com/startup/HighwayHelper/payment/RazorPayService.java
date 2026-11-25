@@ -1,5 +1,7 @@
 package com.startup.HighwayHelper.payment;
 
+import java.math.BigDecimal;
+
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -15,7 +17,7 @@ public class RazorPayService {
 	@Autowired
 	RazorpayClient razorpayClient;
 	
-	public String createRazorPayTrasaction(Double amount,String receiptId) throws RazorpayException {
+	public String createRazorPayTrasaction(BigDecimal amount,String receiptId) throws RazorpayException {
 		
 		JSONObject orderRequest = new JSONObject();
         orderRequest.put("amount", amount);

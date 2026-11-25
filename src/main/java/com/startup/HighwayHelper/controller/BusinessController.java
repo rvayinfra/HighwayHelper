@@ -311,7 +311,8 @@ public class BusinessController {
 		}
 
 	}
-
+	
+	@PreAuthorize("isAuthenticated()")
 	@GetMapping(path = "/getMenuList/{businessId}")
 	public MenuListResonse getMenuList(@PathVariable String businessId) throws UserSignUpException, HHDomainException {
 
@@ -331,7 +332,7 @@ public class BusinessController {
 			}
 			
 			//If the user in request is Restrunt owner he should be able edit only his Business.
-			if(!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			if(!isUserOwnerOfBusiness(authentication, businessDBObjet) && !jwtUtils.isCustomer()) {
 				
 				return new MenuListResonse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
@@ -380,6 +381,8 @@ public class BusinessController {
 			@RequestParam Map<String, MultipartFile> fileMap) throws IOException, HHDomainException {
 
 		List<UploadCertificateResponse> response = new ArrayList<>();
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
 		try {
 
 			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -405,6 +408,7 @@ public class BusinessController {
 			for (int i = 0; i < menuItemList.size(); i++) {
 			    MenuItem menuItem = menuItemList.get(i);
 				if (itemId.equals(menuItem.getId())) {
+					System.out.println("itemId: "+itemId+" menuItem id: "+menuItem.getId());
 					List<Document> dbimagesList = menuItem.getImages() == null ? new ArrayList<>()
 							: menuItem.getImages();
 					fileMap.entrySet().stream().forEach((entry) -> {
@@ -432,7 +436,9 @@ public class BusinessController {
 					});
 					menuItem.setImages(dbimagesList);
 					menuItem = businessDomainService.updateMenuItem(menuItem, businessDBObjet);
+					return ResponseEntity.ok().body(mapper.writeValueAsString(response));
 				}
+
 			}
 
 		} catch (HHDomainException e) {
@@ -440,8 +446,7 @@ public class BusinessController {
 			throw new HHDomainException(e.getCode(), e.getMessage());
 		}
 
-		ObjectMapper mapper = new ObjectMapper();
-		mapper.configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+		
 		return ResponseEntity.ok().body(mapper.writeValueAsString(response));
 	}
 

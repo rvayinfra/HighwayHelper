@@ -1,88 +1,257 @@
 package com.startup.HighwayHelper.maps;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
-import com.google.maps.DirectionsApi;
-import com.google.maps.GeoApiContext;
-import com.google.maps.errors.ApiException;
-import com.google.maps.model.DirectionsResult;
-import com.google.maps.model.DirectionsRoute;
-import com.google.maps.model.EncodedPolyline;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.google.maps.model.LatLng;
-import com.google.maps.model.TravelMode;
-import com.startup.HighwayHelper.mongo.model.Location;
 
+import com.startup.HighwayHelper.mongo.model.Location;
 
 @Service
 public class GDMService {
 
-	private static final double EARTH_RADIUS = 6371e3; // in meters
-	@Autowired
-	GeoApiContext geoAPIContext;
-	
-	
+    private static final double EARTH_RADIUS = 6371000;
 
-	public List<LatLng> getRoutePoints(Location origin, Location destination) throws ApiException, InterruptedException, IOException {
-		LatLng originLatLng=new LatLng(origin.getLatitude(), origin.getLongitude());
-		LatLng destLatLng=new LatLng(destination.getLatitude(), destination.getLongitude());
-		DirectionsResult result = DirectionsApi.newRequest(geoAPIContext)
-	            .origin(originLatLng)
-	            .destination(destLatLng)
-	            .mode(TravelMode.DRIVING)
-	            .await();
+    private static final String ROUTES_API_URL =
+            "https://routes.googleapis.com/directions/v2:computeRoutes";
 
-	        // Process the result
-	        System.out.println("Distance: " + result.routes[0].legs[0].distance);
-	        System.out.println("Duration: " + result.routes[0].legs[0].duration);
-	        System.out.println("Overview Polyline: " + result.routes[0].overviewPolyline.getEncodedPath());
+    @Value("${google.maps.api.key}")
+    private String apiKey;
 
-	        List<LatLng> routePoints = new ArrayList<>();
-	        for (DirectionsRoute route : result.routes) {
-	            for (int i = 0; i < route.legs.length; i++) {
-	                for (int j = 0; j < route.legs[i].steps.length; j++) {
-	                    EncodedPolyline polyline = route.legs[i].steps[j].polyline;
-	                    if (polyline != null) {
-	                        routePoints.addAll(polyline.decodePath());
-	                    }
-	                }
-	            }
-	        }
-	        return routePoints;
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    /**
+     * Get route points using Google Routes API (New)
+     */
+    public List<LatLng> getRoutePoints(
+            Location origin,
+            Location destination) throws Exception {
+
+        List<LatLng> routePoints = new ArrayList<>();
+
+        // Request JSON
+        Map<String, Object> requestBody = new HashMap<>();
+
+        Map<String, Object> originMap = new HashMap<>();
+        Map<String, Object> originLocation = new HashMap<>();
+        Map<String, Object> originLatLng = new HashMap<>();
+
+        originLatLng.put("latitude", origin.getLatitude());
+        originLatLng.put("longitude", origin.getLongitude());
+
+        originLocation.put("latLng", originLatLng);
+        originMap.put("location", originLocation);
+
+        Map<String, Object> destinationMap = new HashMap<>();
+        Map<String, Object> destinationLocation = new HashMap<>();
+        Map<String, Object> destinationLatLng = new HashMap<>();
+
+        destinationLatLng.put("latitude", destination.getLatitude());
+        destinationLatLng.put("longitude", destination.getLongitude());
+
+        destinationLocation.put("latLng", destinationLatLng);
+        destinationMap.put("location", destinationLocation);
+
+        requestBody.put("origin", originMap);
+        requestBody.put("destination", destinationMap);
+        requestBody.put("travelMode", "DRIVE");
+        requestBody.put("polylineEncoding", "ENCODED_POLYLINE");
+        requestBody.put("polylineQuality", "OVERVIEW");
+
+        // Headers
+        HttpHeaders headers = new HttpHeaders();
+
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        headers.set("X-Goog-Api-Key", apiKey);
+
+        headers.set(
+                "X-Goog-FieldMask",
+                "routes.distanceMeters,routes.duration," +
+                "routes.polyline.encodedPolyline"
+        );
+
+        HttpEntity<Map<String, Object>> entity =
+                new HttpEntity<>(requestBody, headers);
+
+        // Call Google Routes API
+        ResponseEntity<String> response =
+                restTemplate.exchange(
+                        ROUTES_API_URL,
+                        HttpMethod.POST,
+                        entity,
+                        String.class
+                );
+
+        JsonNode root =
+                objectMapper.readTree(response.getBody());
+
+        JsonNode routes = root.path("routes");
+
+        if (!routes.isArray() || routes.isEmpty()) {
+            return routePoints;
+        }
+
+        JsonNode route = routes.get(0);
+
+        System.out.println("Distance: "
+                + route.path("distanceMeters").asInt()
+                + " meters");
+
+        System.out.println("Duration: "
+                + route.path("duration").asText());
+
+        String encodedPolyline =
+                route.path("polyline")
+                     .path("encodedPolyline")
+                     .asText();
+
+        System.out.println("Overview Polyline: "
+                + encodedPolyline);
+
+        // Decode route polyline
+        routePoints.addAll(decodePolyline(encodedPolyline));
+
+        return routePoints;
     }
 
-	public List<Location> getNearbyLocations(List<Location> locations, Location origin, Location destination) throws ApiException, InterruptedException, IOException {
-		
-		List<LatLng> routePoints = getRoutePoints(origin, destination);
+    /**
+     * Find locations within 2 KM of the route
+     */
+    public List<Location> getNearbyLocations(
+            List<Location> locations,
+            Location origin,
+            Location destination) throws Exception {
+
+        List<LatLng> routePoints =
+                getRoutePoints(origin, destination);
+
         List<Location> nearbyLocations = new ArrayList<>();
 
         for (Location location : locations) {
+
             for (LatLng routePoint : routePoints) {
-                double distance = calculateDistance(location, routePoint);
-                if (distance <= 2000) { // 100 meters
+
+                double distance =
+                        calculateDistance(location, routePoint);
+
+                if (distance <= 2000) {
+
                     nearbyLocations.add(location);
-                    break; // Found a near point, no need to check further
+
+                    break;
                 }
             }
         }
+
         return nearbyLocations;
     }
-	
-	private double calculateDistance(Location loc1, LatLng loc2) {
+
+    /**
+     * Calculate distance using Haversine formula
+     */
+    private double calculateDistance(
+            Location loc1,
+            LatLng loc2) {
+
         double lat1 = Math.toRadians(loc1.getLatitude());
+
         double lat2 = Math.toRadians(loc2.lat);
+
         double deltaLat = lat2 - lat1;
-        double deltaLng = Math.toRadians(loc2.lng - loc1.getLongitude());
 
-        double a = Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
-                   Math.cos(lat1) * Math.cos(lat2) *
-                   Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2);
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        double deltaLng = Math.toRadians(
+                loc2.lng - loc1.getLongitude()
+        );
 
-        return EARTH_RADIUS * c; // Distance in meters
+        double a =
+                Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2)
+                +
+                Math.cos(lat1) * Math.cos(lat2)
+                *
+                Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2);
+
+        double c = 2 * Math.atan2(
+                Math.sqrt(a),
+                Math.sqrt(1 - a)
+        );
+
+        return EARTH_RADIUS * c;
+    }
+
+    /**
+     * Decode Google encoded polyline
+     */
+    private List<LatLng> decodePolyline(String encoded) {
+
+        List<LatLng> points = new ArrayList<>();
+
+        int index = 0;
+        int lat = 0;
+        int lng = 0;
+
+        while (index < encoded.length()) {
+
+            int b;
+            int shift = 0;
+            int result = 0;
+
+            do {
+                b = encoded.charAt(index++) - 63;
+
+                result |= (b & 0x1f) << shift;
+
+                shift += 5;
+
+            } while (b >= 0x20);
+
+            int deltaLat =
+                    ((result & 1) != 0)
+                            ? ~(result >> 1)
+                            : (result >> 1);
+
+            lat += deltaLat;
+
+            shift = 0;
+            result = 0;
+
+            do {
+                b = encoded.charAt(index++) - 63;
+
+                result |= (b & 0x1f) << shift;
+
+                shift += 5;
+
+            } while (b >= 0x20);
+
+            int deltaLng =
+                    ((result & 1) != 0)
+                            ? ~(result >> 1)
+                            : (result >> 1);
+
+            lng += deltaLng;
+
+            points.add(
+                    new LatLng(lat / 1E5, lng / 1E5)
+            );
+        }
+
+        return points;
     }
 }
