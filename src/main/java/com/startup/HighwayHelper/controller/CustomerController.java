@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -195,7 +196,10 @@ public class CustomerController {
 		List<BusinessDTO> businessDTOList = new ArrayList<>();
 		try {
 			businessDTOList = businessDomainService.findNearByBusinessesByLocation(longitude, latitude);
-			
+
+			// Hide closed businesses; the running-order business is added back below
+			businessDTOList = filterOpenBusinesses(businessDTOList);
+
 			businessDTOList = includeBusinessOfRunningOrder(businessDTOList, jwtUtils.getUserDetailsFromContext().getUserId());
 
 			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, businessDTOList);
@@ -218,11 +222,12 @@ public class CustomerController {
 			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries());
 
 			List<Location> locList = new ArrayList<>();
+			boolean routeFilterApplied = false;
 			try {
 				locList = gdmServices.getNearbyLocations(businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList(),request.getOrigin(), request.getDestination());
+				routeFilterApplied = true;
 			} catch (Exception e) {
-				// TODO Auto-generated catch block
-				e.printStackTrace();
+				log.error("Route filtering failed, returning businesses within the shape: " + e.getMessage());
 			}
 			System.out.println("locList: "+ locList);
 			// Commenting this untill we fix the issue noticed with the implementation of Google matrix api
@@ -245,7 +250,11 @@ public class CustomerController {
 				});
 			});
 			
-			List<BusinessDTO> updatedfilteredBusinessList = includeBusinessOfRunningOrder(businessDTOList, jwtUtils.getUserDetailsFromContext().getUserId());
+			// Use the route-filtered list; fall back to the full shape list only if route filtering failed
+			List<BusinessDTO> openBusinessList = filterOpenBusinesses(
+					routeFilterApplied ? filteredBusinessList : businessDTOList);
+
+			List<BusinessDTO> updatedfilteredBusinessList = includeBusinessOfRunningOrder(openBusinessList, jwtUtils.getUserDetailsFromContext().getUserId());
 			
 			return new BusinessListResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, updatedfilteredBusinessList);
 
@@ -264,6 +273,12 @@ public class CustomerController {
 		return true;
 	}
 	
+
+	private List<BusinessDTO> filterOpenBusinesses(List<BusinessDTO> businessList) {
+		// Mutable list, as includeBusinessOfRunningOrder may add to it
+		return businessList.stream().filter(b -> Boolean.TRUE.equals(b.getIsOpenNow()))
+				.collect(Collectors.toCollection(ArrayList::new));
+	}
 
 	private List<BusinessDTO> includeBusinessOfRunningOrder(List<BusinessDTO> businessList, String customerId) {
 

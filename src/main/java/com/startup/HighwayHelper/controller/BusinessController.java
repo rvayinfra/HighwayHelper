@@ -2,6 +2,8 @@ package com.startup.HighwayHelper.controller;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,21 +32,27 @@ import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Document;
+import com.startup.HighwayHelper.mongo.model.MealSession;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.MenuItemListReuest;
 import com.startup.HighwayHelper.request.MenuItemRequest;
+import com.startup.HighwayHelper.request.OperatingHoursRequest;
+import com.startup.HighwayHelper.request.SessionTimingsRequest;
+import com.startup.HighwayHelper.request.TemporaryCloseRequest;
 import com.startup.HighwayHelper.response.Category;
 import com.startup.HighwayHelper.response.MenuItemList;
 import com.startup.HighwayHelper.response.MenuItemUpdateResponse;
 import com.startup.HighwayHelper.response.MenuListResonse;
-import com.startup.HighwayHelper.response.SubCategory;
+import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
+import com.startup.HighwayHelper.utils.MenuSessionUtils;
+import com.startup.HighwayHelper.utils.OperatingHoursUtils;
 import com.startup.HighwayHelper.utils.ServiceHelperUtils;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -339,6 +348,21 @@ public class BusinessController {
 			}
 
 			menuItems = businessDBObjet.getMenuItems();
+
+			ZonedDateTime now = ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE);
+			List<MealSession> activeSessions = MenuSessionUtils.activeSessions(businessDBObjet, now);
+			menuItemList.setActiveSessions(activeSessions);
+			menuItemList.setNextSession(MenuSessionUtils.nextSession(businessDBObjet, now));
+			menuItemList.setSessionTimings(MenuSessionUtils.effectiveTimings(businessDBObjet));
+
+			// Customers see only items available in the current session of an open restaurant.
+			// Restaurant staff and admins get the full menu so they can edit it.
+			if (jwtUtils.isCustomer() && !CollectionUtils.isEmpty(menuItems)) {
+				boolean open = OperatingHoursUtils.isOpenNow(businessDBObjet);
+				menuItems = menuItems.stream()
+						.filter(item -> open && MenuSessionUtils.isItemAvailable(item, activeSessions)).toList();
+			}
+
 			List<Category> categoryList = new ArrayList<>();
 			if (!CollectionUtils.isEmpty(menuItems)) {
 				Map<String, List<MenuItem>> categorygroup = menuItems.stream()
@@ -346,24 +370,12 @@ public class BusinessController {
 				for (var entry : categorygroup.entrySet()) {
 					Category category = new Category();
 					category.setName(entry.getKey());
-					List<SubCategory> subcategoryList = new ArrayList<>();
-					Map<String, List<MenuItem>> subCategorygroup = entry.getValue().stream()
-							.collect(Collectors.groupingBy(MenuItem::getSubcategory));
-					for (var subentry : subCategorygroup.entrySet()) {
-						SubCategory subCategory = new SubCategory();
-						subCategory.setName(subentry.getKey());
-						subCategory.setItemList(subentry.getValue());
-						subcategoryList.add(subCategory);
-					}
-					category.setSubcategories(subcategoryList);
+					category.setItemList(entry.getValue());
 					categoryList.add(category);
 				}
 			}
 
 			menuItemList.setCategories(categoryList);
-			// groupedMenu =
-			// menuItems.stream().collect(Collectors.groupingBy(MenuItem::getCategory ,
-			// Collectors.groupingBy(MenuItem::getSubcategory)));
 			log.debug("get MenuItemList successfully for business: " + businessId);
 
 		} catch (HHDomainException e) {
@@ -451,22 +463,115 @@ public class BusinessController {
 	}
 
 	
+	@PutMapping(path = "/business/operatingHours/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse updateOperatingHours(@PathVariable String businessId,
+			@RequestBody @Valid OperatingHoursRequest request) throws HHDomainException {
+
+		log.debug("Received a request to update operating hours for business: " + businessId);
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+		if (businessDBObjet == null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+		}
+		// Restaurant owner/manager can edit only their own business, admins can edit any
+		if (!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
+					HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+		}
+		String slotError = OperatingHoursUtils.validateSlots(request.getOperatingHours());
+		if (slotError != null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_OPERATING_HOURS_CODE, businessId,
+					slotError);
+		}
+
+		businessDomainService.updateOperatingHours(businessDBObjet, request.getOperatingHours(),
+				authentication.getName());
+		log.debug("Operating hours updated for business: " + businessId);
+		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_OPERATING_HOURS_UPDATED_CODE, businessId,
+				HighwayHelperConstants.HH_OPERATING_HOURS_UPDATED_MESSAGE);
+	}
+
+	@PutMapping(path = "/business/sessionTimings/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse updateSessionTimings(@PathVariable String businessId,
+			@RequestBody @Valid SessionTimingsRequest request) throws HHDomainException {
+
+		log.debug("Received a request to update session timings for business: " + businessId);
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+		if (businessDBObjet == null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+		}
+		// Restaurant owner/manager can edit only their own business, admins can edit any
+		if (!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
+					HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+		}
+		String sessionError = MenuSessionUtils.validateTimings(request.getSessionTimings());
+		if (sessionError != null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_SESSION_TIMINGS_CODE, businessId,
+					sessionError);
+		}
+
+		businessDomainService.updateSessionTimings(businessDBObjet, request.getSessionTimings(),
+				authentication.getName());
+		log.debug("Session timings updated for business: " + businessId);
+		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_SESSION_TIMINGS_UPDATED_CODE, businessId,
+				HighwayHelperConstants.HH_SESSION_TIMINGS_UPDATED_MESSAGE);
+	}
+
+	@PutMapping(path = "/business/temporarilyClosed/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse updateTemporaryClose(@PathVariable String businessId,
+			@RequestBody @Valid TemporaryCloseRequest request) throws HHDomainException {
+
+		log.debug("Received a request to update temporary close for business: " + businessId + " closed: "
+				+ request.getClosed());
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+
+		if (businessDBObjet == null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+		}
+		if (!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
+					HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+		}
+		if (request.getClosed() && request.getReopenAt() != null
+				&& !request.getReopenAt().toInstant().isAfter(Instant.now())) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
+					"reopenAt should be a future time");
+		}
+
+		businessDomainService.updateTemporaryClose(businessDBObjet, request.getClosed(), request.getReopenAt(),
+				authentication.getName());
+		log.debug("Temporary close updated for business: " + businessId);
+		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_TEMPORARY_CLOSE_UPDATED_CODE, businessId,
+				HighwayHelperConstants.HH_TEMPORARY_CLOSE_UPDATED_MESSAGE);
+	}
+
 	private MenuItem updateFromMenuItemRequest(MenuItem menuItem, MenuItemRequest menuItemRequest) {
 		menuItem.setId(menuItemRequest.getId());
 		menuItem.setCategory(menuItemRequest.getCategory());
 		menuItem.setName(menuItemRequest.getName());
-		menuItem.setSubcategory(menuItemRequest.getSubcategory());
 		menuItem.setDescription(menuItemRequest.getDescription());
 		menuItem.setIngredients(menuItemRequest.getIngredients());
 		menuItem.setMenutype(MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
 		menuItem.setIsAvailable(menuItemRequest.getIsAvailable());
 		menuItem.setQuantity(menuItemRequest.getQuantity());
 		menuItem.setPrice(menuItemRequest.getPrice());
-		menuItem.setItemType(menuItemRequest.getItemType());
 		menuItem.setIsHalfPlateEnabled(menuItemRequest.getIsHalfPlateEnabled());
 		menuItem.setHalfPlateDescription(menuItemRequest.getHalfPlateDescription());
 		menuItem.setHalfPlatePrice(menuItemRequest.getHalfPlatePrice());
 		menuItem.setHalfPlateQuantity(menuItemRequest.getHalfPlateQuantity());
+		// Missing sessions on update keep the current value
+		List<MealSession> sessions = MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability());
+		if (sessions != null) {
+			menuItem.setSessionAvailability(sessions);
+		}
 		return menuItem;
 	}
 

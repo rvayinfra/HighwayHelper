@@ -66,6 +66,8 @@ import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.BusinessTypes;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
+import com.startup.HighwayHelper.utils.MenuSessionUtils;
+import com.startup.HighwayHelper.utils.OperatingHoursUtils;
 import com.startup.HighwayHelper.utils.Roles;
 import com.startup.HighwayHelper.utils.ServiceHelperUtils;
 
@@ -109,6 +111,18 @@ public class AdminController {
 
 		log.debug("Received a valid request for Business onboard with name: " + onBoardBusinessRequest.getName());
 		BusinessDBObject businessDBObjet = null;
+		String slotError = OperatingHoursUtils.validateSlots(onBoardBusinessRequest.getOperatingHours());
+		if (slotError != null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_OPERATING_HOURS_CODE, null, slotError);
+		}
+		// Session timings are optional at onboarding, validate only when given
+		if (!CollectionUtils.isEmpty(onBoardBusinessRequest.getSessionTimings())) {
+			String sessionError = MenuSessionUtils.validateTimings(onBoardBusinessRequest.getSessionTimings());
+			if (sessionError != null) {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_SESSION_TIMINGS_CODE, null,
+						sessionError);
+			}
+		}
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
 
@@ -1089,7 +1103,7 @@ public class AdminController {
 
 			for (MenuItem menu : business.getMenuItems()) {
 
-				if (menu.getItemType() == null || menu.getPrice() == 0.0 || menu.getQuantity() == null
+				if (menu.getMenutype() == null || menu.getPrice() == 0.0 || menu.getQuantity() == null
 						|| menu.getDescription() == null) {
 
 					isEligible = Boolean.FALSE;

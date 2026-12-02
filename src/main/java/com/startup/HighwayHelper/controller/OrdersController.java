@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
@@ -36,6 +37,7 @@ import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.HHInternalException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.CouponDBObject;
+import com.startup.HighwayHelper.mongo.model.MealSession;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.OrderDBObject;
 import com.startup.HighwayHelper.mongo.model.OrderItem;
@@ -55,6 +57,8 @@ import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.security.config.User;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
+import com.startup.HighwayHelper.utils.MenuSessionUtils;
+import com.startup.HighwayHelper.utils.OperatingHoursUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -112,6 +116,22 @@ public class OrdersController {
 
 			BusinessDBObject businessDBObject = businessDomainService
 					.findBusinessbyId(createOrderRequest.getBusinessId());
+
+			if (businessDBObject != null && !OperatingHoursUtils.isOpenNow(businessDBObject)) {
+
+				response = new CreateOrderResponse();
+				response.setCode(HighwayHelperConstants.HH_RESTAURANT_CLOSED_CODE);
+				response.setMessage(HighwayHelperConstants.HH_RESTAURANT_CLOSED_MESSAGE);
+				return response;
+			}
+
+			if (businessDBObject != null && !areItemsInSession(createOrderRequest, businessDBObject)) {
+
+				response = new CreateOrderResponse();
+				response.setCode(HighwayHelperConstants.HH_MENU_ITEM_NOT_AVAILABLE_CODE);
+				response.setMessage(HighwayHelperConstants.HH_MENU_ITEM_NOT_AVAILABLE_MESSAGE);
+				return response;
+			}
 
 			if (!validateOrderRequest(createOrderRequest, businessDBObject)) {
 
@@ -858,6 +878,28 @@ public class OrdersController {
 			}
 		}
 		// If all the conditions are met
+		return true;
+	}
+
+	/**
+	 * True if every ordered item is available in the current session. Unknown item
+	 * ids are left to validateOrderRequest.
+	 */
+	private boolean areItemsInSession(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject) {
+
+		if (createOrderRequest.getItems() == null || businessObject.getMenuItems() == null) {
+			return true;
+		}
+		List<MealSession> activeSessions = MenuSessionUtils.activeSessions(businessObject,
+				ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE));
+		for (OrderItem orderItem : createOrderRequest.getItems()) {
+			for (MenuItem menuItem : businessObject.getMenuItems()) {
+				if (menuItem.getId() != null && menuItem.getId().equals(orderItem.getId())
+						&& !MenuSessionUtils.isItemAvailable(menuItem, activeSessions)) {
+					return false;
+				}
+			}
+		}
 		return true;
 	}
 

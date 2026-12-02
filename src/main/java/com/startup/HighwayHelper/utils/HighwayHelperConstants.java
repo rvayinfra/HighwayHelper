@@ -3,6 +3,9 @@ package com.startup.HighwayHelper.utils;
 import java.util.Arrays;
 import java.util.List;
 
+import com.startup.HighwayHelper.mongo.model.MealSession;
+import com.startup.HighwayHelper.mongo.model.SessionTiming;
+
 public class HighwayHelperConstants {
 
 	// Internal server error
@@ -154,5 +157,33 @@ public class HighwayHelperConstants {
 	
 	public static String COUPONCODE_NOT_EXISTS_CODE = "37";
 	public static String COUPONCODE_NOT_EXISTS_MESSAGE = "coupon code not exists in the system";
+
+	// Operating hours
+	public static final String BUSINESS_ZONE_ID = "Asia/Kolkata";
+
+	public static String HH_OPERATING_HOURS_UPDATED_CODE = "38";
+	public static String HH_OPERATING_HOURS_UPDATED_MESSAGE = "Operating hours updated successfully.";
+
+	public static String HH_TEMPORARY_CLOSE_UPDATED_CODE = "39";
+	public static String HH_TEMPORARY_CLOSE_UPDATED_MESSAGE = "Temporary close status updated successfully.";
+
+	public static String HH_INVALID_OPERATING_HOURS_CODE = "40";
+
+	public static String HH_RESTAURANT_CLOSED_CODE = "41";
+	public static String HH_RESTAURANT_CLOSED_MESSAGE = "Restaurant is currently closed and not accepting orders.";
+
+	// Meal sessions
+	public static final List<SessionTiming> DEFAULT_SESSION_TIMINGS = List.of(
+			new SessionTiming(MealSession.BREAKFAST, "06:00", "11:00"),
+			new SessionTiming(MealSession.LUNCH, "11:30", "16:00"),
+			new SessionTiming(MealSession.DINNER, "18:30", "23:30"));
+
+	public static String HH_SESSION_TIMINGS_UPDATED_CODE = "42";
+	public static String HH_SESSION_TIMINGS_UPDATED_MESSAGE = "Session timings updated successfully.";
+
+	public static String HH_INVALID_SESSION_TIMINGS_CODE = "43";
+
+	public static String HH_MENU_ITEM_NOT_AVAILABLE_CODE = "44";
+	public static String HH_MENU_ITEM_NOT_AVAILABLE_MESSAGE = "One or more items are not available in the current session.";
 
 }

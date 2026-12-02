@@ -57,7 +57,19 @@ public class BusinessDBObject {
 	private List<String> businessUsers;
 	
 	private List<Document> images;
-	
+
+	// Daily operating slots (same every day), see TimeSlot
+	private List<TimeSlot> operatingHours;
+
+	// Manual override to close the business irrespective of operating hours
+	private Boolean temporarilyClosed;
+
+	// When set, the temporary close ends automatically at this time
+	private Date reopenAt;
+
+	// Timings of BREAKFAST/LUNCH/DINNER sessions; defaults apply when not set
+	private List<SessionTiming> sessionTimings;
+
 	public static class BusinessDBObjectPaths{
 
 		public static final String NAME = "name";
@@ -84,6 +96,11 @@ public class BusinessDBObject {
 		public static final String APPROVALDATA = "approvalData";
 		public static final String BUSINESSUSERS = "businessUsers";
 		public static final String IMAGES="images";
+		public static final String OPERATINGHOURS = "operatingHours";
+		public static final String TEMPORARILYCLOSED = "temporarilyClosed";
+		public static final String REOPENAT = "reopenAt";
+		public static final String SESSIONTIMINGS = "sessionTimings";
+		public static final String MODIFIEDBYUSER = "modifiedByUser";
 	}
 	
 }

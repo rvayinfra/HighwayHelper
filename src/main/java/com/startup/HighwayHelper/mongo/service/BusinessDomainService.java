@@ -1,5 +1,6 @@
 package com.startup.HighwayHelper.mongo.service;
 
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -20,12 +21,17 @@ import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Location;
+import com.startup.HighwayHelper.mongo.model.MealSession;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
+import com.startup.HighwayHelper.mongo.model.SessionTiming;
+import com.startup.HighwayHelper.mongo.model.TimeSlot;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.template.BusinessTemplate;
 import com.startup.HighwayHelper.request.MenuItemRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.MenuSessionUtils;
+import com.startup.HighwayHelper.utils.OperatingHoursUtils;
 import jakarta.validation.Valid;
 
 @Service
@@ -178,6 +184,11 @@ public class BusinessDomainService {
 		businessObj.setRegion(onBoardBusinessReq.getAddress().getState());
 		businessObj.setPhoneNo(onBoardBusinessReq.getPhoneNo());
 		businessObj.setOwnerInfo(onBoardBusinessReq.getOwnerInfo());
+		businessObj.setOperatingHours(onBoardBusinessReq.getOperatingHours());
+		businessObj.setTemporarilyClosed(Boolean.FALSE);
+		if (!CollectionUtils.isEmpty(onBoardBusinessReq.getSessionTimings())) {
+			businessObj.setSessionTimings(onBoardBusinessReq.getSessionTimings());
+		}
 		businessObj.setCreatedDate(new Date());
 		UserInfo createdbyUser = new UserInfo();
 		createdbyUser.setName(userName);
@@ -215,6 +226,13 @@ public class BusinessDomainService {
 		businessDTO.setApprovalData(businessDBObject.getApprovalData());
 		businessDTO.setImages(businessDBObject.getImages());
 		businessDTO.setSecondLevelApprovalStatus(businessDBObject.getSecondLevelApprovalStatus());
+		businessDTO.setOperatingHours(businessDBObject.getOperatingHours());
+		boolean temporarilyClosed = OperatingHoursUtils.isTemporarilyClosedAt(businessDBObject.getTemporarilyClosed(),
+				businessDBObject.getReopenAt(), ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE));
+		businessDTO.setTemporarilyClosed(temporarilyClosed);
+		businessDTO.setReopenAt(temporarilyClosed ? businessDBObject.getReopenAt() : null);
+		businessDTO.setIsOpenNow(OperatingHoursUtils.isOpenNow(businessDBObject));
+		businessDTO.setSessionTimings(MenuSessionUtils.effectiveTimings(businessDBObject));
 		return businessDTO;
 
 	}
@@ -255,18 +273,19 @@ public class BusinessDomainService {
 		menuItem.setId(menuItemRequest.getId());
 		menuItem.setCategory(menuItemRequest.getCategory());
 		menuItem.setName(menuItemRequest.getName());
-		menuItem.setSubcategory(menuItemRequest.getSubcategory());
 		menuItem.setDescription(menuItemRequest.getDescription());
 		menuItem.setIngredients(menuItemRequest.getIngredients());
 		menuItem.setMenutype(MenuItem.MenuType.valueOf(menuItemRequest.getMenutype()));
 		menuItem.setIsAvailable(menuItemRequest.getIsAvailable());
 		menuItem.setQuantity(menuItemRequest.getQuantity());
 		menuItem.setPrice(menuItemRequest.getPrice());
-		menuItem.setItemType(menuItemRequest.getItemType());
 		menuItem.setIsHalfPlateEnabled(menuItemRequest.getIsHalfPlateEnabled());
 		menuItem.setHalfPlateDescription(menuItemRequest.getHalfPlateDescription());
 		menuItem.setHalfPlatePrice(menuItemRequest.getHalfPlatePrice());
 		menuItem.setHalfPlateQuantity(menuItemRequest.getHalfPlateQuantity());
+		// Missing sessions on create means the item is served all day
+		List<MealSession> sessions = MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability());
+		menuItem.setSessionAvailability(sessions != null ? sessions : new ArrayList<>(List.of(MealSession.ALL_DAY)));
 		return menuItem;
 	}
 
@@ -356,6 +375,39 @@ public class BusinessDomainService {
 			throw e;
 		}
 		return businessDBObjet.getId();
+	}
+
+	public void updateOperatingHours(BusinessDBObject businessDBObj, List<TimeSlot> operatingHours, String userName)
+			throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OPERATINGHOURS, operatingHours);
+		addModifiedInfo(updateMap, userName);
+		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
+	}
+
+	public void updateSessionTimings(BusinessDBObject businessDBObj, List<SessionTiming> sessionTimings,
+			String userName) throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SESSIONTIMINGS, sessionTimings);
+		addModifiedInfo(updateMap, userName);
+		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
+	}
+
+	public void updateTemporaryClose(BusinessDBObject businessDBObj, boolean closed, Date reopenAt, String userName)
+			throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.TEMPORARILYCLOSED, closed);
+		// reopenAt only applies while closed
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.REOPENAT, closed ? reopenAt : null);
+		addModifiedInfo(updateMap, userName);
+		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
+	}
+
+	private void addModifiedInfo(Map<String, Object> updateMap, String userName) {
+		UserInfo modifiedBy = new UserInfo();
+		modifiedBy.setName(userName);
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.MODIFIEDBYUSER, modifiedBy);
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new Date());
 	}
 
 }
