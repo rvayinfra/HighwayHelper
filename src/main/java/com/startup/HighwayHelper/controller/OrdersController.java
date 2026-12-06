@@ -117,12 +117,36 @@ public class OrdersController {
 			BusinessDBObject businessDBObject = businessDomainService
 					.findBusinessbyId(createOrderRequest.getBusinessId());
 
-			if (businessDBObject != null && !OperatingHoursUtils.isOpenNow(businessDBObject)) {
+			if (businessDBObject == null) {
+				// Unknown or deleted restaurant
+				response = new CreateOrderResponse();
+				response.setCode(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE);
+				response.setMessage(HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+				return response;
+			}
+
+			if (!OperatingHoursUtils.isOpenNow(businessDBObject)) {
 
 				response = new CreateOrderResponse();
 				response.setCode(HighwayHelperConstants.HH_RESTAURANT_CLOSED_CODE);
 				response.setMessage(HighwayHelperConstants.HH_RESTAURANT_CLOSED_MESSAGE);
 				return response;
+			}
+
+			if (StringUtils.hasText(createOrderRequest.getCoupon())) {
+				// Same rules as /coupons/validate: inactive, expired or restricted coupons give no discount
+				String customerId = jwtUtils.isCustomer() && jwtUtils.getUserDetailsFromContext().getUserId() != null
+						? jwtUtils.getUserDetailsFromContext().getUserId()
+						: createOrderRequest.getCustomerId();
+				String couponError = couponDomainService.getCouponRejectionReason(
+						couponDomainService.findByCodeOrNull(createOrderRequest.getCoupon()),
+						createOrderRequest.getBusinessId(), customerId, createOrderRequest.getPrice());
+				if (couponError != null) {
+					response = new CreateOrderResponse();
+					response.setCode(HighwayHelperConstants.HH_COUPON_NOT_APPLICABLE_CODE);
+					response.setMessage(couponError);
+					return response;
+				}
 			}
 
 			if (businessDBObject != null && !areItemsInSession(createOrderRequest, businessDBObject)) {
@@ -856,15 +880,8 @@ public class OrdersController {
 		if (StringUtils.hasText(createOrderRequest.getCoupon())) {
 			CouponDBObject coupon = couponDomainService.findByCode(createOrderRequest.getCoupon());
 
-			double discount = 0;
-			if (coupon.getFlatDiscountAmount() != null) {
-				discount = coupon.getFlatDiscountAmount();
-			} else if (coupon.getDiscountPercent() != null) {
-				discount = calculatedTotalCostWithoutDiscount * (coupon.getDiscountPercent() / 100.0);
-				if (coupon.getMaxDiscountAmount() != null) {
-					discount = Math.min(discount, coupon.getMaxDiscountAmount());
-				}
-			}
+			// Applicability (active, expiry, limits) is checked in createOrder before this
+			double discount = couponDomainService.calculateDiscount(coupon, calculatedTotalCostWithoutDiscount);
 			double finalCost = calculatedTotalCostWithoutDiscount - discount;
 
 			if (finalCost != createOrderRequest.getFinalPrice()) {

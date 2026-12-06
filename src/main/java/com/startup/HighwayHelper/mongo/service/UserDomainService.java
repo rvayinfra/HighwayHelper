@@ -62,6 +62,17 @@ public class UserDomainService {
 		}
 	}
 	
+	public long deleteUserById(String userId) throws HHDomainException {
+		return userTemplate.deleteById(userId);
+	}
+
+	public long deleteRestaurantUsersOfBusiness(String businessId, List<String> businessUserIds)
+			throws HHDomainException {
+		return userTemplate.deleteRestaurantUsersOfBusiness(businessId, businessUserIds,
+				List.of(com.startup.HighwayHelper.utils.Roles.RESTAURANT_OWNER.name(),
+						com.startup.HighwayHelper.utils.Roles.RESTAURANT_MANAGER.name()));
+	}
+
 	public UserDBObject findByUserName(String userName) throws HHDomainException {
 
 		try {

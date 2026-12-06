@@ -70,6 +70,13 @@ public class BusinessDBObject {
 	// Timings of BREAKFAST/LUNCH/DINNER sessions; defaults apply when not set
 	private List<SessionTiming> sessionTimings;
 
+	// Soft delete: deleted businesses are hidden from every lookup
+	private Boolean deleted;
+
+	private Date deletedDate;
+
+	private UserInfo deletedBy;
+
 	public static class BusinessDBObjectPaths{
 
 		public static final String NAME = "name";
@@ -100,6 +107,9 @@ public class BusinessDBObject {
 		public static final String TEMPORARILYCLOSED = "temporarilyClosed";
 		public static final String REOPENAT = "reopenAt";
 		public static final String SESSIONTIMINGS = "sessionTimings";
+		public static final String DELETED = "deleted";
+		public static final String DELETEDDATE = "deletedDate";
+		public static final String DELETEDBY = "deletedBy";
 		public static final String MODIFIEDBYUSER = "modifiedByUser";
 	}
 	

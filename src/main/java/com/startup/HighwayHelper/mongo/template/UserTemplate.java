@@ -83,6 +83,40 @@ public class UserTemplate extends AbstractMongoTemplate {
 		return userDbObject;
 	}
 
+	public long deleteById(String userId) throws HHDomainException {
+		try {
+			return mongoOps().remove(new Query(Criteria.where("_id").is(userId)), UserDBObject.class)
+					.getDeletedCount();
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
+	/**
+	 * Deletes the restaurant owners/managers of a business: users whose businessId
+	 * is the business, or whose id is in the business's user list. Users with other
+	 * roles (admins, super users) are never deleted here.
+	 */
+	public long deleteRestaurantUsersOfBusiness(String businessId, List<String> businessUserIds,
+			List<String> restaurantRoles) throws HHDomainException {
+		try {
+			List<Criteria> linkedTo = new ArrayList<>();
+			linkedTo.add(Criteria.where("businessId").is(businessId));
+			if (businessUserIds != null && !businessUserIds.isEmpty()) {
+				linkedTo.add(Criteria.where("_id").in(businessUserIds));
+			}
+			Criteria criteria = new Criteria().andOperator(
+					new Criteria().orOperator(linkedTo.toArray(new Criteria[0])),
+					Criteria.where(UserDBObject.UserDBObjectPaths.ROLES).in(restaurantRoles),
+					Criteria.where(UserDBObject.UserDBObjectPaths.ROLES).nin("ADMIN", "SUPERUSER"));
+			return mongoOps().remove(new Query(criteria), UserDBObject.class).getDeletedCount();
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	public List<UserDBObject> findUsersByIds(List<String> userIds) throws HHDomainException {
 		List<UserDBObject> userList=new ArrayList<>();
 		try {

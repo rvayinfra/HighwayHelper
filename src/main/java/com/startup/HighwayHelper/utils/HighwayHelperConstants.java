@@ -186,4 +186,22 @@ public class HighwayHelperConstants {
 	public static String HH_MENU_ITEM_NOT_AVAILABLE_CODE = "44";
 	public static String HH_MENU_ITEM_NOT_AVAILABLE_MESSAGE = "One or more items are not available in the current session.";
 
+	public static String HH_USER_NOT_LINKED_TO_BUSINESS_CODE = "45";
+	public static String HH_USER_NOT_LINKED_TO_BUSINESS_MESSAGE = "User is not linked to any restaurant. Kindly contact the administration office.";
+
+	// Deletes
+	public static String HH_BUSINESS_DELETED_CODE = "46";
+	public static String HH_BUSINESS_DELETED_MESSAGE = "Restaurant deleted successfully.";
+
+	public static String HH_BUSINESS_HAS_ACTIVE_ORDERS_CODE = "47";
+	public static String HH_BUSINESS_HAS_ACTIVE_ORDERS_MESSAGE = "Restaurant has orders in progress. Complete or reject them before deleting.";
+
+	public static String HH_MENU_ITEM_DELETED_CODE = "48";
+	public static String HH_MENU_ITEM_DELETED_MESSAGE = "Menu item deleted successfully.";
+
+	public static String HH_BUSINESS_USER_DELETED_CODE = "49";
+	public static String HH_BUSINESS_USER_DELETED_MESSAGE = "Restaurant user deleted successfully.";
+
+	public static String HH_COUPON_NOT_APPLICABLE_CODE = "50";
+
 }

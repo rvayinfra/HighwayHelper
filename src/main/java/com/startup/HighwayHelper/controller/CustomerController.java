@@ -274,9 +274,16 @@ public class CustomerController {
 	}
 	
 
+	/**
+	 * Customers only see businesses that passed both approval levels (so never
+	 * pending or rejected ones) and are open right now.
+	 */
 	private List<BusinessDTO> filterOpenBusinesses(List<BusinessDTO> businessList) {
 		// Mutable list, as includeBusinessOfRunningOrder may add to it
-		return businessList.stream().filter(b -> Boolean.TRUE.equals(b.getIsOpenNow()))
+		return businessList.stream()
+				.filter(b -> HighwayHelperConstants.APPROVED.equalsIgnoreCase(b.getApprovalStatus())
+						&& HighwayHelperConstants.APPROVED.equalsIgnoreCase(b.getSecondLevelApprovalStatus()))
+				.filter(b -> Boolean.TRUE.equals(b.getIsOpenNow()))
 				.collect(Collectors.toCollection(ArrayList::new));
 	}
 

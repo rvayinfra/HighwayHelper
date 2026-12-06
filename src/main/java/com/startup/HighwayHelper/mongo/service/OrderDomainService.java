@@ -17,7 +17,11 @@ public class OrderDomainService {
 
 	@Autowired
 	OrderTemplate orderTemplate;
-	
+
+	public long countActiveOrdersByBusinessId(String businessId) throws HHDomainException {
+		return orderTemplate.countActiveOrdersByBusinessId(businessId);
+	}
+
 	public OrderDTO save(OrderDTO orderDTO) throws HHDomainException {
 
 		try {

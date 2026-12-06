@@ -14,12 +14,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
+import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.CustomerDBObject;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
+import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
 import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.UserSignUpRequest;
 import com.startup.HighwayHelper.response.BusinessUserListResponse;
+import com.startup.HighwayHelper.response.RelinkBusinessUsersResponse;
 import com.startup.HighwayHelper.response.UserSignUpResponse;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.Roles;
@@ -38,6 +41,9 @@ public class SuperUserController {
 	
 	@Autowired
 	UserDomainService userDomainService;
+
+	@Autowired
+	BusinessDomainService businessDomainService;
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
@@ -71,6 +77,45 @@ public class SuperUserController {
 
 	}
 	
+	/***
+	 * Repair: adds every restaurant owner/manager to the businessUsers list of the
+	 * business in their businessId. Safe to run more than once.
+	 */
+	@PostMapping(path = "/relinkBusinessUsers", produces = MediaType.APPLICATION_JSON_VALUE)
+	public RelinkBusinessUsersResponse relinkBusinessUsers() throws HHDomainException {
+
+		List<UserDBObject> users = userDomainService
+				.findUserByRoles(Arrays.asList(Roles.RESTAURANT_OWNER.name(), Roles.RESTAURANT_MANAGER.name()));
+		List<RelinkBusinessUsersResponse.Result> results = new ArrayList<>();
+		int linked = 0, alreadyLinked = 0, failed = 0;
+
+		for (UserDBObject user : users) {
+			String businessId = user.getBusinessId();
+			String status;
+			if (businessId == null || businessId.isBlank()) {
+				status = "NO_BUSINESS_ID";
+				failed++;
+			} else {
+				BusinessDBObject business = businessDomainService.findBusinessbyId(businessId);
+				if (business == null) {
+					status = "BUSINESS_NOT_FOUND";
+					failed++;
+				} else if (business.getBusinessUsers() != null && business.getBusinessUsers().contains(user.getId())) {
+					status = "ALREADY_LINKED";
+					alreadyLinked++;
+				} else {
+					businessDomainService.addBusinessUser(businessId, user.getId());
+					status = "LINKED";
+					linked++;
+				}
+			}
+			log.info("relinkBusinessUsers user " + user.getId() + " business " + businessId + ": " + status);
+			results.add(new RelinkBusinessUsersResponse.Result(user.getId(), businessId, status));
+		}
+		return new RelinkBusinessUsersResponse(HighwayHelperConstants.HH_HTTP_SUCCESS_CODE, linked, alreadyLinked,
+				failed, results);
+	}
+
 	@GetMapping(path = "/getAdminList")
 	public BusinessUserListResponse getAdminList() throws HHDomainException {
 		List<UserDBObject> businessUsersList = new ArrayList<>();

@@ -251,7 +251,7 @@ public class BusinessController {
 	}
 	
 	
-	@DeleteMapping(path = "/deleteMenuItem/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@DeleteMapping(path = "/deleteMenuItem/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public MenuItemUpdateResponse deleteMenuItem(@PathVariable String businessId,
 			@RequestParam("menuId") String menuId) throws UserSignUpException, HHDomainException {
 
@@ -282,36 +282,35 @@ public class BusinessController {
 						HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 			}
 			
-			List<MenuItem> menuItemList = businessDBObjet.getMenuItems();
-			if (!menuItemList.stream().anyMatch(i -> i.getId().equalsIgnoreCase(menuId))) {
+			List<MenuItem> menuItemList = businessDBObjet.getMenuItems() == null ? new ArrayList<>()
+					: businessDBObjet.getMenuItems();
+			Optional<MenuItem> dBmenuItem = menuItemList.stream()
+					.filter(i -> i.getId() != null && i.getId().equalsIgnoreCase(menuId)).findFirst();
+			if (dBmenuItem.isEmpty()) {
 				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_MENUITEM_ID_CODE, businessId, null,
 						HighwayHelperConstants.HH_INVALID_MENUITEM_MESSAGE);
-			} else {
-				Optional<MenuItem> dBmenuItem = menuItemList.stream()
-						.filter(i -> i.getId().equalsIgnoreCase(menuId)).findFirst();
-
-				MenuItem dbMenuItem = dBmenuItem.get();
-				
-				
-				List<String> filePaths = new ArrayList<>();
-				dbMenuItem.getImages().forEach( (image) -> {
-					
-					filePaths.add(HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(businessId, dbMenuItem.getId()));
-				});
-				//Deleting all the images in the S3 Bucket
-				awsS3Utils.deleteFilesOnS3Bucket(filePaths);
-				
-				//Delete menu item entry from Database
-				businessDomainService.deleteMenuItem(dbMenuItem, businessDBObjet);
-
-				log.debug("MenuItem delted successfully for business: " + businessId + " with name: "
-						+ dbMenuItem.getName());
-
-				return new MenuItemUpdateResponse(HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_CODE,
-						businessId, dbMenuItem.getId(),
-						HighwayHelperConstants.HH_RESTRAUNT_MENU_ADDED_SUCCESSFUL_MESSAGE);
-
 			}
+			MenuItem dbMenuItem = dBmenuItem.get();
+
+			//Delete menu item entry from Database first, images are cleaned up after
+			businessDomainService.deleteMenuItem(dbMenuItem, businessDBObjet);
+
+			// Image keys are the folder pattern followed by the image file name (same as upload)
+			if (!CollectionUtils.isEmpty(dbMenuItem.getImages())) {
+				String folder = HighwayHelperConstants.BUSINESS_MENUITEM_IMAGES_FILEPATH_PATTERN.formatted(businessId,
+						dbMenuItem.getId());
+				List<String> filePaths = dbMenuItem.getImages().stream().map(image -> folder.concat(image.getId()))
+						.toList();
+				if (!awsS3Utils.deleteFilesOnS3Bucket(filePaths)) {
+					log.warn("Menu item " + menuId + " deleted but its images could not be removed from S3: " + filePaths);
+				}
+			}
+
+			log.debug("MenuItem deleted successfully for business: " + businessId + " with name: "
+					+ dbMenuItem.getName());
+
+			return new MenuItemUpdateResponse(HighwayHelperConstants.HH_MENU_ITEM_DELETED_CODE, businessId,
+					dbMenuItem.getId(), HighwayHelperConstants.HH_MENU_ITEM_DELETED_MESSAGE);
 
 		} catch (HHDomainException e) {
 			log.error("Exception occured while onBoardBusiness for business: " + businessId + " with menu id: "
@@ -594,7 +593,8 @@ public class BusinessController {
 			e.printStackTrace();
 		} 
 
-		if (jwtUtils.isAdminOrSuperUser() || (jwtUtils.isRestrauntOwnerOrRestrauntManager() && userBusinessId.equals(businessDBObject.getId()))) {
+		if (jwtUtils.isAdminOrSuperUser() || (jwtUtils.isRestrauntOwnerOrRestrauntManager()
+				&& businessDBObject.getId() != null && businessDBObject.getId().equals(userBusinessId))) {
 
 			isOwner = Boolean.TRUE;
 		}

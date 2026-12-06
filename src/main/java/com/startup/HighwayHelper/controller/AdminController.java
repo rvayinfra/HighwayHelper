@@ -26,6 +26,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +42,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
+import com.startup.HighwayHelper.exception.HHInternalException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.Certificate;
@@ -49,6 +51,7 @@ import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
+import com.startup.HighwayHelper.mongo.service.OrderDomainService;
 import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.ApprovalRequest;
 import com.startup.HighwayHelper.request.OnBoardBusinessRequest;
@@ -65,6 +68,7 @@ import com.startup.HighwayHelper.response.UserSignUpResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.BusinessTypes;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
+import com.startup.HighwayHelper.utils.JWTUtils;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
 import com.startup.HighwayHelper.utils.MenuSessionUtils;
 import com.startup.HighwayHelper.utils.OperatingHoursUtils;
@@ -98,6 +102,12 @@ public class AdminController {
 	
 	@Autowired
 	ServiceHelperUtils serviceHelper;
+
+	@Autowired
+	OrderDomainService orderDomainService;
+
+	@Autowired
+	JWTUtils jwtUtils;
 
 	@GetMapping(path = "/getCertificatesNames")
 	public List<String> getCertificatesNames() {
@@ -180,6 +190,90 @@ public class AdminController {
 
 	}
 
+	/***
+	 * Soft deletes a restaurant (hidden everywhere, data and order history kept) and
+	 * deletes its owner/manager accounts. Refused while paid orders are in progress.
+	 */
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER')")
+	@DeleteMapping(path = "/deleteBusiness/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public OnBoardBusinessResponse deleteBusiness(@PathVariable String businessId) throws HHDomainException {
+
+		String user = SecurityContextHolder.getContext().getAuthentication().getName();
+		log.info("Received a request to delete business: " + businessId + " by " + user);
+
+		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+		if (businessDBObjet == null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+		}
+
+		long activeOrders = orderDomainService.countActiveOrdersByBusinessId(businessId);
+		if (activeOrders > 0) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_BUSINESS_HAS_ACTIVE_ORDERS_CODE, businessId,
+					HighwayHelperConstants.HH_BUSINESS_HAS_ACTIVE_ORDERS_MESSAGE + " Active orders: " + activeOrders);
+		}
+
+		// Business first: once hidden, its users can no longer act on it even if user deletion fails
+		businessDomainService.softDeleteBusiness(businessId, user);
+		long deletedUsers = userDomainService.deleteRestaurantUsersOfBusiness(businessId,
+				businessDBObjet.getBusinessUsers());
+
+		log.info("Business " + businessId + " soft deleted by " + user + ", restaurant users deleted: " + deletedUsers);
+		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_BUSINESS_DELETED_CODE, businessId,
+				HighwayHelperConstants.HH_BUSINESS_DELETED_MESSAGE + " Users deleted: " + deletedUsers);
+	}
+
+	/***
+	 * Deletes a restaurant owner/manager account and removes it from the business.
+	 * Admins can delete any restaurant user; a restaurant owner can delete other users
+	 * of their own restaurant (not themselves).
+	 */
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER','SCOPE_RESTAURANT_OWNER')")
+	@DeleteMapping(path = "/deleteBusinessUser/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public UserSignUpResponse deleteBusinessUser(@PathVariable String userId) throws HHDomainException {
+
+		String requester = SecurityContextHolder.getContext().getAuthentication().getName();
+		log.info("Received a request to delete business user: " + userId + " by " + requester);
+
+		UserDBObject target;
+		try {
+			target = userDomainService.findUserById(userId);
+		} catch (HHDomainException e) {
+			return new UserSignUpResponse(HighwayHelperConstants.USERNAME_NOT_FOUND_CODE,
+					HighwayHelperConstants.USERNAME_NOT_FOUND_MESSAGE);
+		}
+
+		List<String> targetRoles = target.getRoles() == null ? List.of() : target.getRoles();
+		boolean isRestaurantUser = targetRoles.contains(Roles.RESTAURANT_OWNER.name())
+				|| targetRoles.contains(Roles.RESTAURANT_MANAGER.name());
+		boolean isPrivileged = targetRoles.contains(Roles.ADMIN.name()) || targetRoles.contains(Roles.SUPERUSER.name());
+		if (!isRestaurantUser || isPrivileged) {
+			// Admins and super users are not managed through this API
+			return new UserSignUpResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+					"Only restaurant owner/manager accounts can be deleted with this API");
+		}
+
+		if (!jwtUtils.isAdminOrSuperUser()) {
+			// Restaurant owner: only other users of their own restaurant
+			UserDBObject owner = userDomainService.findByUserName(requester);
+			if (owner.getId().equals(target.getId())) {
+				return new UserSignUpResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+						"You cannot delete your own account");
+			}
+			if (owner.getBusinessId() == null || !owner.getBusinessId().equals(target.getBusinessId())) {
+				return new UserSignUpResponse(HighwayHelperConstants.HH_NO_ENOUGH_AUTHENTICATION_ERROR_CODE,
+						HighwayHelperConstants.HH_NO_ENOUGH_AUTHENTICATION_ERROR_MESSAGE);
+			}
+		}
+
+		businessDomainService.removeBusinessUser(target.getId());
+		userDomainService.deleteUserById(target.getId());
+
+		log.info("Business user " + userId + " deleted by " + requester);
+		return new UserSignUpResponse(HighwayHelperConstants.HH_BUSINESS_USER_DELETED_CODE,
+				HighwayHelperConstants.HH_BUSINESS_USER_DELETED_MESSAGE);
+	}
+
 	@PostMapping(path = "/addBusinessUser", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public UserSignUpResponse addBusinessUser(@RequestBody @Valid UserSignUpRequest userSignUpRequest)
 			throws UserSignUpException, HHDomainException {
@@ -194,36 +288,26 @@ public class AdminController {
 			if (reason != null) {
 				throw new UserSignUpException(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, reason);
 			}
-			boolean isRestaurant = userSignUpRequest.getBusinessType().equalsIgnoreCase(BusinessTypes.RESTURANT.name());
-			BusinessDBObject businessDBObjet = businessDomainService
-					.findBusinessbyId(userSignUpRequest.getBusinessId());
-			if (businessDBObjet == null) {
-				throw new UserSignUpException(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
-						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+
+			// The business is checked before the user is saved, so no unlinked users are created
+			String businessId = userSignUpRequest.getBusinessId();
+			if (StringUtils.hasText(businessId)) {
+				BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+				if (businessDBObjet == null) {
+					throw new UserSignUpException(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE,
+							HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+				}
+				// Linking depends on businessId only; normalise the free-text business type
+				userSignUpRequest.setBusinessType(BusinessTypes.RESTURANT.name());
 			}
 
 			UserDBObject userDBObject = userDomainService.saveUser(userSignUpRequest);
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
 
-			String user = authentication.getName();
-
-			log.info("logged in User" + user);
-			if (isRestaurant) {
-				log.info("Attaching business user: " + userSignUpRequest.getUserName()+" to business "+userSignUpRequest.getBusinessId());
-			List<String> businessUsers=	Optional.ofNullable(businessDBObjet.getBusinessUsers()).orElseGet(() -> {
-					List<String> newList = new ArrayList<>();
-					businessDBObjet.setBusinessUsers(newList);
-					return newList;
-				});
-				businessUsers.add(userDBObject.getId());
-				Map<String, Object> updateMap = new HashMap<>();
-				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS,
-						businessUsers);
-				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new Date());
-				// Saving the new collection to DB
-
-				businessDomainService.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
-
+			log.info("logged in User" + authentication.getName());
+			if (StringUtils.hasText(businessId)) {
+				log.info("Attaching business user: " + userSignUpRequest.getUserName() + " to business " + businessId);
+				businessDomainService.addBusinessUser(businessId, userDBObject.getId());
 			}
 
 			log.info("Business User saved successfully, User :" + userSignUpRequest);
@@ -245,14 +329,17 @@ public class AdminController {
 	private String validateUserRequest(@Valid UserSignUpRequest userSignUpRequest) {
 		List<String> roleList = getRoles();
 
-		if (!userSignUpRequest.getRoles().isEmpty()
-				&& !userSignUpRequest.getRoles().stream().allMatch(roleList::contains)) {
+		List<String> roles = userSignUpRequest.getRoles();
+		if (roles != null && !roles.isEmpty() && !roles.stream().allMatch(roleList::contains)) {
 			return "Invalid Roles";
 		}
-		if (BusinessTypes.RESTURANT.name().equals(userSignUpRequest.getBusinessType())) {
-			if (userSignUpRequest.getBusinessId() == null) {
-				return "RestaurantId Not Provided";
-			}
+		boolean isRestaurantRole = roles != null && (roles.contains(Roles.RESTAURANT_OWNER.name())
+				|| roles.contains(Roles.RESTAURANT_MANAGER.name()));
+		boolean isRestaurantType = userSignUpRequest.getBusinessType() != null
+				&& userSignUpRequest.getBusinessType().toUpperCase().startsWith("RES");
+		// Restaurant owners/managers must always be attached to a restaurant
+		if ((isRestaurantRole || isRestaurantType) && !StringUtils.hasText(userSignUpRequest.getBusinessId())) {
+			return "RestaurantId Not Provided";
 		}
 
 		return null;
@@ -311,6 +398,12 @@ public class AdminController {
 				userinfo.setEmailId(user);
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDBY, userinfo);
 				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
+				// Re-approved after a rejection: the second level has to be done again
+				BusinessDBObject current = businessDomainService.findBusinessbyId(businessId);
+				if (current != null
+						&& HighwayHelperConstants.REJECTED.equalsIgnoreCase(current.getSecondLevelApprovalStatus())) {
+					updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVALSTATUS, null);
+				}
 				// Saving the new collection to DB
 
 				UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
@@ -351,12 +444,21 @@ public class AdminController {
 
 			log.info("logged in User" + authentication.getName());
 
+			if (businessDomainService.findBusinessbyId(businessId) == null) {
+				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+						HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+			}
+
 			Map<String, Object> updateMap = new HashMap<>();
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, "REJECTED");
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVALSTATUS, HighwayHelperConstants.REJECTED);
 			UserInfo userinfo = new UserInfo();
 			userinfo.setEmailId(user);
 			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDBY, userinfo);
 			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.APPROVEDDATE, new Date());
+			// A rejected business can't stay second-level approved: reject both levels together
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVALSTATUS, HighwayHelperConstants.REJECTED);
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVEDBY, null);
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SECONDLEVELAPPROVEDDATE, null);
 			// Saving the new collection to DB
 
 			UpdateResult result = businessDomainService.updateBusinessFieldsbyId(businessId, updateMap);
@@ -761,7 +863,7 @@ public class AdminController {
 	}
 
 	@GetMapping(path = "/masterDataSync", produces = MediaType.APPLICATION_JSON_VALUE)
-	public String getConstants() throws HHDomainException {
+	public String getConstants() throws HHDomainException, HHInternalException {
 		JSONObject respObject = new JSONObject();
 		var authentication = SecurityContextHolder.getContext().getAuthentication();
 		String userName = authentication.getName();
@@ -777,8 +879,29 @@ public class AdminController {
 			try {
 				UserDBObject user = userDomainService.findByUserName(userName);
 
-				BusinessDTO businessDTO = businessDomainService.findBusinessbyBusinessUser(user.getId());
-				respObject.put("businessId", businessDTO.getId());
+				// User.businessId is the source of truth (same as login/JWT); businessUsers is the fallback
+				String businessId = null;
+				if (StringUtils.hasText(user.getBusinessId())) {
+					BusinessDBObject business = businessDomainService.findBusinessbyId(user.getBusinessId());
+					if (business != null) {
+						businessId = business.getId();
+						// Self-heal: make sure the user also appears in the business's user list
+						if (business.getBusinessUsers() == null || !business.getBusinessUsers().contains(user.getId())) {
+							log.warn("Re-linking user " + userName + " to business " + businessId);
+							businessDomainService.addBusinessUser(businessId, user.getId());
+						}
+					}
+				}
+				if (businessId == null) {
+					BusinessDTO businessDTO = businessDomainService.findBusinessbyBusinessUser(user.getId());
+					businessId = businessDTO != null ? businessDTO.getId() : null;
+				}
+				if (businessId == null) {
+					log.error("Business user " + userName + " is not linked to any business");
+					throw new HHInternalException(HighwayHelperConstants.HH_USER_NOT_LINKED_TO_BUSINESS_CODE,
+							HighwayHelperConstants.HH_USER_NOT_LINKED_TO_BUSINESS_MESSAGE);
+				}
+				respObject.put("businessId", businessId);
 			} catch (HHDomainException e) {
 				log.error("Exception occured while fetching the business for user " + userName + "with message "
 						+ e.getMessage());
@@ -1046,6 +1169,9 @@ public class AdminController {
 	    } catch (HHDomainException e) {
 	        return "Business not found for Approval";
 	    }
+	    if (business == null) {
+	        return "Business not found for Approval";
+	    }
 
 	    // Check approval data
 	    if (CollectionUtils.isEmpty(business.getApprovalData())) {
@@ -1092,6 +1218,14 @@ public class AdminController {
 		} catch (HHDomainException e) {
 
 			// Return false as the business does not exist in the database
+			return Boolean.FALSE;
+		}
+		if (business == null) {
+			return Boolean.FALSE;
+		}
+
+		// Second level only after the first level is approved (never for rejected businesses)
+		if (!HighwayHelperConstants.APPROVED.equalsIgnoreCase(business.getApprovalStatus())) {
 			return Boolean.FALSE;
 		}
 

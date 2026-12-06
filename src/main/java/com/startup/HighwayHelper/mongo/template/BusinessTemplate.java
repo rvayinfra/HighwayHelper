@@ -45,10 +45,18 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 
 	}
 
+	/** Matches businesses that are not soft deleted (field missing or false). */
+	private static Criteria notDeleted() {
+		return Criteria.where(BusinessDBObject.BusinessDBObjectPaths.DELETED).ne(true);
+	}
+
+	/** Returns the business, or null if it does not exist or is soft deleted. */
 	public BusinessDBObject findbyId(String businessDBObjectId) throws HHDomainException {
 		BusinessDBObject businessDBObj = null;
 		try {
-			businessDBObj = mongoOps().findById(businessDBObjectId, BusinessDBObject.class);
+			businessDBObj = mongoOps().findOne(
+					new Query(new Criteria().andOperator(Criteria.where("_id").is(businessDBObjectId), notDeleted())),
+					BusinessDBObject.class);
 		} catch (Exception e) {
 
 			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
@@ -57,11 +65,43 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		return businessDBObj;
 
 	}
-	
+
+	/** Soft deletes the business and clears its user list (those users are deleted separately). */
+	public UpdateResult softDelete(String businessId, String deletedByUserName) throws HHDomainException {
+		try {
+			com.startup.HighwayHelper.mongo.model.UserInfo deletedBy = new com.startup.HighwayHelper.mongo.model.UserInfo();
+			deletedBy.setName(deletedByUserName);
+			Update update = new Update().set(BusinessDBObject.BusinessDBObjectPaths.DELETED, true)
+					.set(BusinessDBObject.BusinessDBObjectPaths.DELETEDDATE, new java.util.Date())
+					.set(BusinessDBObject.BusinessDBObjectPaths.DELETEDBY, deletedBy)
+					.set(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS, new ArrayList<String>());
+			return mongoOps().updateFirst(
+					new Query(new Criteria().andOperator(Criteria.where("_id").is(businessId), notDeleted())), update,
+					BusinessDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
+	/** Removes the user id from every business user list. */
+	public UpdateResult removeBusinessUser(String userId) throws HHDomainException {
+		try {
+			return mongoOps().updateMulti(
+					new Query(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS).is(userId)),
+					new Update().pull(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS, userId)
+							.set(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new java.util.Date()),
+					BusinessDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	public List<String> findDistinctRegions() throws HHDomainException {
 	    List<String> regions = new ArrayList<>();
 	    try {
-	        regions = mongoOps().findDistinct(BusinessDBObject.BusinessDBObjectPaths.REGION, BusinessDBObject.class, String.class);
+	        regions = mongoOps().findDistinct(new Query(notDeleted()), BusinessDBObject.BusinessDBObjectPaths.REGION, BusinessDBObject.class, String.class);
 	    } catch (Exception e) {
 	        throw new HHDomainException(
 	            HighwayHelperConstants.INTERNAL_ERROR_CODE,
@@ -77,7 +117,7 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		try {
 			Criteria criteria = new Criteria().andOperator(
 					Criteria.where(BusinessDBObject.BusinessDBObjectPaths.TYPE).is(type),
-					Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i"));
+					Criteria.where(BusinessDBObject.BusinessDBObjectPaths.REGION).regex(region, "i"), notDeleted());
 
 			Query query = new Query(criteria);
 			Sort sort = Sort.by(Sort.Order.desc(BusinessDBObject.BusinessDBObjectPaths.CREATEDDATE));
@@ -97,7 +137,7 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		List<BusinessDBObject> businessDBObjs = null;
 		try {
 
-			Query query = new Query();
+			Query query = new Query(notDeleted());
 
 			if (name != null)
 				query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.NAME).regex(name, "i"));
@@ -140,6 +180,9 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 					.minDistance(0)
 					//The max range of query of the location i.e in meters
 					.maxDistance(30000)
+					// Leave out soft deleted businesses
+					.query(new org.bson.Document(BusinessDBObject.BusinessDBObjectPaths.DELETED,
+							new org.bson.Document("$ne", true)))
 					//Considers the query as sperical query
 					.spherical();
 
@@ -169,6 +212,7 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 			Shape shape = new Polygon(points);
 
 			query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.POINT).within(shape));
+			query.addCriteria(notDeleted());
 
 			businessDBObjs = mongoOps().find(query, BusinessDBObject.class);
 
@@ -200,12 +244,29 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 
 	}
 
+	/**
+	 * Atomically adds the user id to the business's businessUsers ($addToSet: no
+	 * duplicates, no lost updates when two users are added at the same time).
+	 */
+	public UpdateResult addBusinessUser(String businessId, String userId) throws HHDomainException {
+		try {
+			Update update = new Update().addToSet(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS, userId)
+					.set(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new java.util.Date());
+			return mongoOps().updateFirst(new Query(Criteria.where("_id").is(businessId)), update,
+					BusinessDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	public BusinessDBObject findbyBusinessUser(String businessUserId) throws HHDomainException {
 		BusinessDBObject businessDBObj = null;
 		try {
 
 			Query query = new Query();
 			query.addCriteria(Criteria.where(BusinessDBObject.BusinessDBObjectPaths.BUSINESSUSERS).in(businessUserId));
+			query.addCriteria(notDeleted());
 			businessDBObj = mongoOps().findOne(query, BusinessDBObject.class);
 
 		} catch (Exception e) {

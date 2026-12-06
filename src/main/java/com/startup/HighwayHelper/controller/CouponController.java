@@ -83,32 +83,13 @@ public class CouponController {
 	
 	@PostMapping("/coupons/validate")
 	public CouponValidateResponse validateCoupon(@RequestBody CouponValidationRequest req) throws HHDomainException {
-	    CouponDBObject coupon = couponService.findByCode(req.getCode());
+	    CouponDBObject coupon = couponService.findByCodeOrNull(req.getCode());
 
-	    if (coupon==null) return new CouponValidateResponse("400","Coupon not found");
-
-	    // Expired or inactive
-	    if (!coupon.isActive() || coupon.getExpiryDate().before(new Date())) {
-	        return new CouponValidateResponse("400","Coupon expired or inactive");
-	    }
-
-	    // Minimum order
-	    if (req.getOrderAmount() < coupon.getMinOrderValue()) {
-	        return new CouponValidateResponse("400","Minimum order not met");
-	    }
-
-	    // Restaurant restriction
-	    if (coupon.getApplicableRestaurantIds() != null && !coupon.getApplicableRestaurantIds().isEmpty()) {
-	        if (!coupon.getApplicableRestaurantIds().contains(req.getBusinessId())) {
-	            return new CouponValidateResponse("400","Coupon not valid for this restaurant");
-	        }
-	    }
-
-	    // User restriction
-	    if (coupon.getApplicableUserIds() != null && !coupon.getApplicableUserIds().isEmpty()) {
-	        if (!coupon.getApplicableUserIds().contains(req.getUserId())) {
-	            return new CouponValidateResponse("400","Coupon not available for this user");
-	        }
+	    // Same rules as order creation (active, expiry, minimum order, restaurant, user)
+	    String reason = couponService.getCouponRejectionReason(coupon, req.getBusinessId(), req.getUserId(),
+	            req.getOrderAmount());
+	    if (reason != null) {
+	        return new CouponValidateResponse("400", reason);
 	    }
 
 	    // Check usage
@@ -120,16 +101,7 @@ public class CouponController {
 //	        return bad("Coupon usage limit reached for this user");
 //	    }
 
-	    // Calculate discount
-	    double discount = 0;
-	    if (coupon.getFlatDiscountAmount() != null) {
-	        discount = coupon.getFlatDiscountAmount();
-	    } else if (coupon.getDiscountPercent() != null) {
-	        discount = req.getOrderAmount() * (coupon.getDiscountPercent() / 100.0);
-	        if (coupon.getMaxDiscountAmount() != null) {
-	            discount = Math.min(discount, coupon.getMaxDiscountAmount());
-	        }
-	    }
+	    double discount = couponService.calculateDiscount(coupon, req.getOrderAmount());
 
 	    return new CouponValidateResponse("200","discount applied successfully",discount);
 	}

@@ -181,6 +181,25 @@ public class OrderTemplate extends AbstractMongoTemplate {
 	}
 	
 	
+	/***
+	 * Counts paid orders of a business that are still in progress (not completed or rejected).
+	 */
+	public long countActiveOrdersByBusinessId(String businessId) throws HHDomainException {
+		try {
+			Criteria criteria = new Criteria().andOperator(
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.BUSINESSID).is(businessId),
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.PAYMENTSTATUS)
+							.is(OrderDBObject.PaymentStatus.SUCCCESSFULL.name()),
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS)
+							.nin(Arrays.asList(OrderDBObject.OrderStatus.COMPLETED.name(),
+									OrderDBObject.OrderStatus.REJECTED.name())));
+			return mongoOps().count(new Query(criteria), OrderDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	public OrderDBObject findRunningOrderByCustomerID(String customerID) throws HHDomainException{
 		
 		OrderDBObject order = null;
@@ -197,6 +216,9 @@ public class OrderTemplate extends AbstractMongoTemplate {
 
 			Criteria criteria = new Criteria().andOperator(
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.CUSTOMERID).is(customerID),
+					// Only paid orders are running orders; failed or never-paid ones are left out
+					Criteria.where(OrderDBObject.OrderDBObjectPaths.PAYMENTSTATUS)
+							.is(OrderDBObject.PaymentStatus.SUCCCESSFULL.name()),
 					//Condition filtering out the non completed orders
 					Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS)
 					.nin(Arrays.asList(OrderDBObject.OrderStatus.COMPLETED.name(),

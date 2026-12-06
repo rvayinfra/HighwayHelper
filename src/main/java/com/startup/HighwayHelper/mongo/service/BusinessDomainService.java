@@ -151,12 +151,24 @@ public class BusinessDomainService {
 
 			BusinessDBObject businessDBObj = businessTemplate.findbyBusinessUser(businessUserId);
 
-			return transformToBusinessDTO(businessDBObj);
+			return businessDBObj == null ? null : transformToBusinessDTO(businessDBObj);
 
 		} catch (HHDomainException e) {
 
 			throw e;
 		}
+	}
+
+	public void addBusinessUser(String businessId, String userId) throws HHDomainException {
+		businessTemplate.addBusinessUser(businessId, userId);
+	}
+
+	public void removeBusinessUser(String userId) throws HHDomainException {
+		businessTemplate.removeBusinessUser(userId);
+	}
+
+	public boolean softDeleteBusiness(String businessId, String deletedByUserName) throws HHDomainException {
+		return businessTemplate.softDelete(businessId, deletedByUserName).getModifiedCount() > 0;
 	}
 
 	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap)
@@ -246,7 +258,14 @@ public class BusinessDomainService {
 				dbMenuItem = new ArrayList<>();
 			}
 			if (menuItemObj.getId() == null) {
-				menuItemObj.setId(businessDBObjet.getId() + "_" + (dbMenuItem.size() + 1));
+				// Next number after the highest existing one, so ids stay unique after deletes
+				String prefix = businessDBObjet.getId() + "_";
+				int next = dbMenuItem.stream().map(MenuItem::getId)
+						.filter(id -> id != null && id.startsWith(prefix))
+						.map(id -> id.substring(prefix.length()))
+						.filter(n -> n.matches("\\d+"))
+						.mapToInt(Integer::parseInt).max().orElse(0) + 1;
+				menuItemObj.setId(prefix + Math.max(next, dbMenuItem.size() + 1));
 			}
 			Optional<MenuItem> menuitem = dbMenuItem.stream()
 					.filter(item -> (item.getName().equalsIgnoreCase(menuItemObj.getName())
@@ -315,13 +334,8 @@ public class BusinessDomainService {
 	public void deleteMenuItem(MenuItem menuItem, BusinessDBObject businessDBObj) throws HHDomainException {
 		Map<String, Object> updateMap = new HashMap<>();
 		List<MenuItem> dbMenuItems = businessDBObj.getMenuItems();
-		Optional<MenuItem> menuitem = dbMenuItems.stream()
-				.filter(item -> (item.getName().equalsIgnoreCase(menuItem.getName())
-						&& item.getCategory().equalsIgnoreCase(menuItem.getCategory())))
-				.findFirst();
-		if (menuitem.isPresent()) {
-			dbMenuItems.remove(menuitem.get());
-		}
+		// Remove by id (name + category is not unique once items are edited)
+		dbMenuItems.removeIf(item -> item.getId() != null && item.getId().equals(menuItem.getId()));
 		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.MENUITEMS, dbMenuItems);
 		// Saving the new collection to DB
 
