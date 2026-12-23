@@ -4,6 +4,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.startup.HighwayHelper.mongo.model.Address;
 import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.model.Document;
@@ -48,6 +49,8 @@ public class BusinessDTO {
 
 	private Boolean temporarilyClosed;
 
+	private Double rating;
+
 	private Date reopenAt;
 
 	// Business session timings (defaults when the business has not set any)
@@ -55,6 +58,11 @@ public class BusinessDTO {
 
 	// Computed at response time from operatingHours and temporarilyClosed
 	private Boolean isOpenNow;
+
+	// True when at least one menu item can be ordered right now; used to hide
+	// restaurants with an empty customer menu, not sent in responses
+	@JsonIgnore
+	private boolean hasAvailableMenuItems;
 
 	// Represents extra distance to be covered if the customer
 	// decides to stop a particualar restraunt

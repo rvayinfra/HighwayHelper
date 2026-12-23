@@ -1,6 +1,8 @@
 package com.startup.HighwayHelper.utils;
 
+import java.time.Duration;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Date;
@@ -18,6 +20,20 @@ public final class OperatingHoursUtils {
 	private static final int MINUTES_PER_DAY = 24 * 60;
 
 	private OperatingHoursUtils() {
+	}
+
+	/**
+	 * The customer's time in the business zone when it is within toleranceMinutes of
+	 * serverNow (device clock drift, ordering right at opening/closing), otherwise
+	 * serverNow. Used for orders, where the customer's clock cannot be trusted further.
+	 */
+	public static ZonedDateTime trustedCustomerTime(OffsetDateTime customerTime, ZonedDateTime serverNow,
+			long toleranceMinutes) {
+		if (customerTime == null) {
+			return serverNow;
+		}
+		long diffSeconds = Math.abs(Duration.between(serverNow.toInstant(), customerTime.toInstant()).getSeconds());
+		return diffSeconds <= toleranceMinutes * 60 ? customerTime.atZoneSameInstant(BUSINESS_ZONE) : serverNow;
 	}
 
 	public static boolean isOpenNow(BusinessDBObject business) {
@@ -92,8 +108,13 @@ public final class OperatingHoursUtils {
 	}
 
 	private static boolean overlaps(TimeSlot a, TimeSlot b) {
-		int[] ra = toRange(a);
-		int[] rb = toRange(b);
+		return overlaps(a.getOpen(), a.getClose(), b.getOpen(), b.getClose());
+	}
+
+	/** True if two daily HH:mm ranges overlap; handles ranges past midnight. */
+	public static boolean overlaps(String openA, String closeA, String openB, String closeB) {
+		int[] ra = toRange(openA, closeA);
+		int[] rb = toRange(openB, closeB);
 		// Compare b on the same day and shifted a day either side to cover overnight slots
 		for (int shift : new int[] { -MINUTES_PER_DAY, 0, MINUTES_PER_DAY }) {
 			if (ra[0] < rb[1] + shift && rb[0] + shift < ra[1]) {
@@ -103,9 +124,9 @@ public final class OperatingHoursUtils {
 		return false;
 	}
 
-	private static int[] toRange(TimeSlot slot) {
-		int open = toMinutes(slot.getOpen());
-		int close = toMinutes(slot.getClose());
+	private static int[] toRange(String openHHmm, String closeHHmm) {
+		int open = toMinutes(openHHmm);
+		int close = toMinutes(closeHHmm);
 		if (close <= open) {
 			close += MINUTES_PER_DAY;
 		}

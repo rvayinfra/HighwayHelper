@@ -35,6 +35,10 @@ public class OrderDomainService {
 	}
 
 
+	public long anonymiseCustomer(String customerId, String replacementName) throws HHDomainException {
+		return orderTemplate.anonymiseCustomer(customerId, replacementName);
+	}
+
 	public OrderDTO findbyId(String orderId) throws HHDomainException {
 
 		try {
@@ -61,6 +65,29 @@ public class OrderDomainService {
 
 	}
 
+
+	private static final List<String> FINISHED = java.util.Arrays.asList(OrderDBObject.OrderStatus.COMPLETED.name(),
+			OrderDBObject.OrderStatus.REJECTED.name());
+
+	/** My Orders, Active tab: paid orders not yet completed or rejected, newest first (all of them). */
+	public List<OrderDTO> findActiveCustomerOrders(String customerId) throws HHDomainException {
+		List<OrderDTO> list = new ArrayList<>();
+		orderTemplate.findPaidCustomerOrders(customerId, FINISHED, false, 0, 0)
+				.forEach(o -> list.add(transformToOrderDTO(o)));
+		return list;
+	}
+
+	/** My Orders, Past tab: one page of paid completed or rejected orders, newest first. */
+	public List<OrderDTO> findPastCustomerOrders(String customerId, int page, int size) throws HHDomainException {
+		List<OrderDTO> list = new ArrayList<>();
+		orderTemplate.findPaidCustomerOrders(customerId, FINISHED, true, page * size, size)
+				.forEach(o -> list.add(transformToOrderDTO(o)));
+		return list;
+	}
+
+	public long countPastCustomerOrders(String customerId) throws HHDomainException {
+		return orderTemplate.countPaidCustomerOrders(customerId, FINISHED, true);
+	}
 
 	public List<OrderDTO> findAllbyCustomerID(String customerId) throws HHDomainException {
 

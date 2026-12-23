@@ -14,6 +14,9 @@
 	<description>Project with functionality to help people on highway </description>
 	<properties>
 		<java.version>17</java.version>
+		<!-- Unit tests run inside the Maven JVM: a separate test JVM fails to start when
+		     Windows is short of commit memory. Override with -Dsurefire.forkCount=1 -->
+		<surefire.forkCount>0</surefire.forkCount>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -119,6 +122,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<forkCount>${surefire.forkCount}</forkCount>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

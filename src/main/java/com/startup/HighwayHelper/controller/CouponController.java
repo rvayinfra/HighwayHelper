@@ -6,8 +6,11 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.startup.HighwayHelper.exception.HHDomainException;
@@ -20,6 +23,7 @@ import com.startup.HighwayHelper.response.CouponValidateResponse;
 import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 
 @RestController
@@ -35,7 +39,7 @@ public class CouponController {
 		List<CouponDBObject> couponList=new ArrayList<>();
         try {
         	couponList= couponService.findByActiveTrue().stream()
-			        .filter(c -> c.getExpiryDate().after(new Date()))
+			        .filter(c -> c.isActive() && (c.getExpiryDate() == null || c.getExpiryDate().after(new Date())))
 			        .toList();
 		} catch (HHDomainException e) {
 			throw new HHDomainException(e.getCode(), e.getMessage());
@@ -81,6 +85,21 @@ public class CouponController {
         return new Response("200", "Coupon created successfully");
     }
 	
+	@Operation(summary = "Activates or deactivates a coupon. Inactive coupons are hidden from /coupons/getAll and give no discount in validation or order creation.")
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER')")
+	@PutMapping("/coupons/{code}/status")
+	public Response updateCouponStatus(@PathVariable String code, @RequestParam(name = "active") boolean active)
+			throws HHDomainException {
+		log.info("Received a request to set coupon " + code + " active=" + active);
+		if (!couponService.updateActiveStatus(code, active)) {
+			return new Response(HighwayHelperConstants.COUPONCODE_NOT_EXISTS_CODE,
+					HighwayHelperConstants.COUPONCODE_NOT_EXISTS_MESSAGE);
+		}
+		return new Response(HighwayHelperConstants.HH_COUPON_STATUS_UPDATED_CODE,
+				active ? HighwayHelperConstants.HH_COUPON_ACTIVATED_MESSAGE
+						: HighwayHelperConstants.HH_COUPON_DEACTIVATED_MESSAGE);
+	}
+
 	@PostMapping("/coupons/validate")
 	public CouponValidateResponse validateCoupon(@RequestBody CouponValidationRequest req) throws HHDomainException {
 	    CouponDBObject coupon = couponService.findByCodeOrNull(req.getCode());

@@ -45,6 +45,55 @@ public class OrderTemplate extends AbstractMongoTemplate {
 
 	}
 
+	/** Replaces the customer name on all of a customer's orders (account deletion). Returns how many changed. */
+	public long anonymiseCustomer(String customerId, String replacementName) throws HHDomainException {
+		try {
+			return mongoOps().updateMulti(
+					new Query(Criteria.where(OrderDBObject.OrderDBObjectPaths.CUSTOMERID).is(customerId)),
+					new org.springframework.data.mongodb.core.query.Update().set("customerName", replacementName),
+					OrderDBObject.class).getModifiedCount();
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
+	/**
+	 * A customer's paid orders whose status is (in=true) or is not (in=false) one of the given statuses,
+	 * newest first. skip/limit page the result; limit 0 means no limit.
+	 */
+	public List<OrderDBObject> findPaidCustomerOrders(String customerId, List<String> statuses, boolean in, int skip,
+			int limit) throws HHDomainException {
+		try {
+			Query query = new Query(paidCustomerOrders(customerId, statuses, in))
+					.with(Sort.by(Sort.Order.desc(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME))).skip(skip);
+			if (limit > 0) {
+				query.limit(limit);
+			}
+			return mongoOps().find(query, OrderDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
+	public long countPaidCustomerOrders(String customerId, List<String> statuses, boolean in) throws HHDomainException {
+		try {
+			return mongoOps().count(new Query(paidCustomerOrders(customerId, statuses, in)), OrderDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
+	private Criteria paidCustomerOrders(String customerId, List<String> statuses, boolean in) {
+		Criteria status = Criteria.where(OrderDBObject.OrderDBObjectPaths.ORDERSTATUS);
+		return new Criteria().andOperator(Criteria.where(OrderDBObject.OrderDBObjectPaths.CUSTOMERID).is(customerId),
+				Criteria.where(OrderDBObject.OrderDBObjectPaths.PAYMENTSTATUS)
+						.is(OrderDBObject.PaymentStatus.SUCCCESSFULL.name()),
+				in ? status.in(statuses) : status.nin(statuses));
+	}
+
 	public OrderDBObject findbyId(String orderId) throws HHDomainException {
 		OrderDBObject orderDBObj = null;
 		try {

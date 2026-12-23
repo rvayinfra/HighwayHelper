@@ -64,11 +64,17 @@ public class BusinessDBObject {
 	// Manual override to close the business irrespective of operating hours
 	private Boolean temporarilyClosed;
 
+	// Star rating 0-5 shown to customers (Restaurants Visited); set by admin for now
+	private Double rating;
+
 	// When set, the temporary close ends automatically at this time
 	private Date reopenAt;
 
 	// Timings of BREAKFAST/LUNCH/DINNER sessions; defaults apply when not set
 	private List<SessionTiming> sessionTimings;
+
+	// Per category enable/disable and availability hours override, see CategorySetting
+	private List<CategorySetting> categorySettings;
 
 	// Soft delete: deleted businesses are hidden from every lookup
 	private Boolean deleted;
@@ -105,8 +111,10 @@ public class BusinessDBObject {
 		public static final String IMAGES="images";
 		public static final String OPERATINGHOURS = "operatingHours";
 		public static final String TEMPORARILYCLOSED = "temporarilyClosed";
+		public static final String RATING = "rating";
 		public static final String REOPENAT = "reopenAt";
 		public static final String SESSIONTIMINGS = "sessionTimings";
+		public static final String CATEGORYSETTINGS = "categorySettings";
 		public static final String DELETED = "deleted";
 		public static final String DELETEDDATE = "deletedDate";
 		public static final String DELETEDBY = "deletedBy";

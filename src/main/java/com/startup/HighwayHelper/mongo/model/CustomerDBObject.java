@@ -1,6 +1,7 @@
 package com.startup.HighwayHelper.mongo.model;
 
 import java.math.BigInteger;
+import java.util.Date;
 import java.util.List;
 
 import org.springframework.data.annotation.Id;
@@ -35,6 +36,12 @@ public class CustomerDBObject {
 	private String deviceId;
 
 	private boolean mobileNumberVerified;
+
+	// My Details
+	private String gender;
+	// New mobile number waiting for OTP verification; mobileNumber changes only after it
+	private BigInteger pendingMobileNumber;
+	private Date updatedDate;
 	
 	public static class CustomerDBObjectPaths{
 

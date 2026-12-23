@@ -75,8 +75,15 @@ public class HighwayHelperConstants {
 	public static String HH_INVALID_MENUITEM_ID_CODE = "19";
 	public static String HH_INVALID_MENUITEM_MESSAGE = "Menu id supplied is invalid. Kindly insert a valid id.";
 
-	public static String HH_MENU_UPDATE_SUCCESSFUL_CODE = "18";
-	public static String HH_MENU_UPDATE_SUCCESSFUL_MESSAGE = "Menu updated successfully.";
+	// Was "18" (same as restaurant update) and unused; menu updates now have their own code
+	public static String HH_MENU_UPDATE_SUCCESSFUL_CODE = "51";
+	public static String HH_MENU_UPDATE_SUCCESSFUL_MESSAGE = "Menu item updated successfully.";
+
+	// addMenuItemList keeps code 17 (an add, same as addMenuItem)
+	public static String HH_MENU_ITEMS_ADDED_SUCCESSFUL_MESSAGE = "Menu items added successfully.";
+
+	public static String HH_MENU_RETRIEVED_SUCCESSFUL_CODE = "52";
+	public static String HH_MENU_RETRIEVED_SUCCESSFUL_MESSAGE = "Menu retrieved successfully.";
 
 	public static String HH_RESTRAUNT_ONBOARD_REJECTED_CODE = "21";
 	public static String HH_RESTRAUNT_ONBOARD_REJECTED_MESSAGE = "Business onboard REJECTED. Please contact support for further queries.";
@@ -161,6 +168,9 @@ public class HighwayHelperConstants {
 	// Operating hours
 	public static final String BUSINESS_ZONE_ID = "Asia/Kolkata";
 
+	// createOrder uses the customer's currentTime only within this many minutes of server time
+	public static final long CUSTOMER_TIME_TOLERANCE_MINUTES = 15;
+
 	public static String HH_OPERATING_HOURS_UPDATED_CODE = "38";
 	public static String HH_OPERATING_HOURS_UPDATED_MESSAGE = "Operating hours updated successfully.";
 
@@ -203,5 +213,63 @@ public class HighwayHelperConstants {
 	public static String HH_BUSINESS_USER_DELETED_MESSAGE = "Restaurant user deleted successfully.";
 
 	public static String HH_COUPON_NOT_APPLICABLE_CODE = "50";
+
+	public static String HH_CATEGORY_UPDATED_CODE = "54";
+	public static String HH_CATEGORY_UPDATED_MESSAGE = "Category settings updated successfully.";
+
+	public static String HH_INVALID_CATEGORY_CODE = "55";
+	public static String HH_INVALID_CATEGORY_MESSAGE = "No menu item found in category: ";
+
+	public static String HH_COUPON_STATUS_UPDATED_CODE = "53";
+	public static String HH_COUPON_ACTIVATED_MESSAGE = "Coupon activated successfully.";
+	public static String HH_COUPON_DEACTIVATED_MESSAGE = "Coupon deactivated successfully.";
+
+	// My Details (customer profile)
+	public static String HH_MY_DETAILS_RETRIEVED_CODE = "56";
+	public static String HH_MY_DETAILS_RETRIEVED_MESSAGE = "Details retrieved successfully.";
+	public static String HH_MY_DETAILS_EMPTY_MESSAGE = "No details added.";
+
+	public static String HH_MY_DETAILS_SAVED_CODE = "57";
+	public static String HH_MY_DETAILS_SAVED_MESSAGE = "Details saved successfully.";
+
+	public static String HH_MY_DETAILS_UPDATED_CODE = "58";
+	public static String HH_MY_DETAILS_UPDATED_MESSAGE = "Details updated successfully.";
+
+	public static String HH_MOBILE_OTP_SENT_MESSAGE = " OTP sent to the new mobile number. Verify it to change your mobile number.";
+
+	public static String HH_MOBILE_NUMBER_UPDATED_CODE = "59";
+	public static String HH_MOBILE_NUMBER_UPDATED_MESSAGE = "Mobile number verified and updated.";
+
+	public static String HH_NO_PENDING_MOBILE_CODE = "60";
+	public static String HH_NO_PENDING_MOBILE_MESSAGE = "No mobile number change is waiting for verification.";
+
+	public static String HH_MOBILE_NUMBER_IN_USE_MESSAGE = "This mobile number is already used by another account.";
+
+	public static String HH_MY_DETAILS_DELETED_CODE = "61";
+	public static String HH_MY_DETAILS_DELETED_MESSAGE = "Details deleted successfully.";
+
+	public static String HH_ACCOUNT_HAS_ACTIVE_ORDER_CODE = "62";
+	public static String HH_ACCOUNT_HAS_ACTIVE_ORDER_MESSAGE = "Your account cannot be deleted while an order is active.";
+
+	public static String HH_ACCOUNT_DELETED_CODE = "63";
+	public static String HH_ACCOUNT_DELETED_MESSAGE = "Account deleted successfully.";
+	public static String HH_DELETED_CUSTOMER_NAME = "Deleted customer";
+
+	public static String HH_MY_ORDERS_RETRIEVED_CODE = "64";
+	public static String HH_MY_ORDERS_RETRIEVED_MESSAGE = "Orders retrieved successfully.";
+
+	public static String HH_RESTAURANTS_VISITED_CODE = "65";
+	public static String HH_RESTAURANTS_VISITED_MESSAGE = "Restaurants visited retrieved successfully.";
+
+	public static String HH_RATING_UPDATED_CODE = "66";
+	public static String HH_RATING_UPDATED_MESSAGE = "Rating updated successfully.";
+
+	public static String HH_INVALID_RATING_CODE = "67";
+	public static String HH_INVALID_RATING_MESSAGE = "Rating should be between 0 and 5.";
+
+	public static String HH_INVALID_PAGE_CODE = "68";
+	public static String HH_INVALID_PAGE_MESSAGE = "page should be 0 or more and size between 1 and 50.";
+	public static int HH_ORDER_PAGE_SIZE_DEFAULT = 10;
+	public static int HH_ORDER_PAGE_SIZE_MAX = 50;
 
 }

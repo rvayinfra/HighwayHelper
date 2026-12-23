@@ -12,9 +12,11 @@ import java.util.Set;
 import org.springframework.util.CollectionUtils;
 
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
+import com.startup.HighwayHelper.mongo.model.CategorySetting;
 import com.startup.HighwayHelper.mongo.model.MealSession;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.SessionTiming;
+import com.startup.HighwayHelper.mongo.model.TimeSlot;
 
 /**
  * Session (Breakfast/Lunch/Dinner) logic. Timings live on the business, each menu
@@ -67,6 +69,47 @@ public final class MenuSessionUtils {
 		return sessions.stream().anyMatch(activeSessions::contains);
 	}
 
+	/** The settings of the item's category (name compared ignoring case), or null. */
+	public static CategorySetting categorySetting(BusinessDBObject business, String category) {
+		if (category == null || CollectionUtils.isEmpty(business.getCategorySettings())) {
+			return null;
+		}
+		return business.getCategorySettings().stream()
+				.filter(s -> s != null && category.equalsIgnoreCase(s.getName())).findFirst().orElse(null);
+	}
+
+	/**
+	 * The one rule for "can a customer see / order this item at this time", ignoring
+	 * whether the restaurant is open (check OperatingHoursUtils.isOpenAt for that):
+	 * <ol>
+	 * <li>the item is not marked unavailable,</li>
+	 * <li>its category is not disabled,</li>
+	 * <li>if the category overrides the hours: the time is in one of those slots,
+	 * otherwise the item is ALL_DAY or one of its sessions is running.</li>
+	 * </ol>
+	 */
+	public static boolean isItemAvailableAt(BusinessDBObject business, MenuItem item, ZonedDateTime time) {
+		if (Boolean.FALSE.equals(item.getIsAvailable())) {
+			return false;
+		}
+		CategorySetting setting = categorySetting(business, item.getCategory());
+		if (setting != null && Boolean.FALSE.equals(setting.getEnabled())) {
+			return false;
+		}
+		if (setting != null && !CollectionUtils.isEmpty(setting.getAvailableHours())) {
+			int minute = OperatingHoursUtils.minuteOfDay(time);
+			return setting.getAvailableHours().stream()
+					.anyMatch(slot -> OperatingHoursUtils.isWithin(slot.getOpen(), slot.getClose(), minute));
+		}
+		return isItemAvailable(item, activeSessions(business, time));
+	}
+
+	/** True if the restaurant is open at the time and at least one item can be ordered then. */
+	public static boolean canServeAt(BusinessDBObject business, ZonedDateTime time) {
+		return OperatingHoursUtils.isOpenAt(business, time) && !CollectionUtils.isEmpty(business.getMenuItems())
+				&& business.getMenuItems().stream().anyMatch(item -> isItemAvailableAt(business, item, time));
+	}
+
 	/**
 	 * Normalises a menu item's sessions: removes duplicates/nulls and, if ALL_DAY is
 	 * present, keeps only ALL_DAY. Returns null when nothing usable was supplied.
@@ -84,6 +127,66 @@ public final class MenuSessionUtils {
 			return new ArrayList<>(List.of(MealSession.ALL_DAY));
 		}
 		return new ArrayList<>(unique);
+	}
+
+	/**
+	 * Returns an error message if any session runs outside the operating hours,
+	 * otherwise null. Every minute of a session must fall in an operating slot
+	 * (adjacent slots such as 10:00-14:00 and 14:00-18:00 may cover it together).
+	 * No operating hours means always open, so nothing to check.
+	 */
+	public static String validateTimingsWithinOperatingHours(List<SessionTiming> timings, List<TimeSlot> slots) {
+		if (CollectionUtils.isEmpty(timings) || CollectionUtils.isEmpty(slots)) {
+			return null;
+		}
+		for (SessionTiming t : timings) {
+			if (!isRangeWithin(t.getOpen(), t.getClose(), slots)) {
+				return "Session " + t.getSession() + " " + t.getOpen() + "-" + t.getClose()
+						+ " should be within the restaurant operating hours " + describe(slots);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Returns an error message if a category's override hours are invalid (overlapping,
+	 * open = close) or run outside the operating hours, otherwise null.
+	 */
+	public static String validateCategoryHours(String category, List<TimeSlot> hours, List<TimeSlot> operatingHours) {
+		if (CollectionUtils.isEmpty(hours)) {
+			return null;
+		}
+		String slotError = OperatingHoursUtils.validateSlots(hours);
+		if (slotError != null) {
+			return "Category " + category + " hours are invalid: " + slotError;
+		}
+		if (CollectionUtils.isEmpty(operatingHours)) {
+			return null;
+		}
+		for (TimeSlot slot : hours) {
+			if (!isRangeWithin(slot.getOpen(), slot.getClose(), operatingHours)) {
+				return "Category " + category + " hours " + slot.getOpen() + "-" + slot.getClose()
+						+ " should be within the restaurant operating hours " + describe(operatingHours);
+			}
+		}
+		return null;
+	}
+
+	/** True if every minute of the daily range [open, close) falls in one of the slots. */
+	private static boolean isRangeWithin(String openHHmm, String closeHHmm, List<TimeSlot> slots) {
+		int open = OperatingHoursUtils.toMinutes(openHHmm);
+		int duration = Math.floorMod(OperatingHoursUtils.toMinutes(closeHHmm) - open, MINUTES_PER_DAY);
+		for (int i = 0; i < duration; i++) {
+			int minute = (open + i) % MINUTES_PER_DAY;
+			if (slots.stream().noneMatch(slot -> OperatingHoursUtils.isWithin(slot.getOpen(), slot.getClose(), minute))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static String describe(List<TimeSlot> slots) {
+		return slots.stream().map(s -> s.getOpen() + "-" + s.getClose()).toList().toString();
 	}
 
 	/** Returns an error message if the business session timings are invalid, otherwise null. */
@@ -104,6 +207,17 @@ public final class MenuSessionUtils {
 			}
 			if (t.getOpen().equals(t.getClose())) {
 				return "open and close time should not be same for " + t.getSession();
+			}
+		}
+		// Sessions must not run at the same time, otherwise two menus are active at once
+		for (int i = 0; i < timings.size(); i++) {
+			for (int j = i + 1; j < timings.size(); j++) {
+				SessionTiming a = timings.get(i);
+				SessionTiming b = timings.get(j);
+				if (OperatingHoursUtils.overlaps(a.getOpen(), a.getClose(), b.getOpen(), b.getClose())) {
+					return "Session timings should not overlap: " + a.getSession() + " " + a.getOpen() + "-"
+							+ a.getClose() + " and " + b.getSession() + " " + b.getOpen() + "-" + b.getClose();
+				}
 			}
 		}
 		return null;

@@ -97,6 +97,11 @@ public class CouponDomainService {
 		return Math.min(discount, orderAmount);
 	}
 
+	/** Activates or deactivates a coupon; returns false if the code does not exist. */
+	public boolean updateActiveStatus(String couponCode, boolean active) throws HHDomainException {
+		return couponTemplate.updateActiveStatus(couponCode, active) > 0;
+	}
+
 	public List<CouponDBObject> findByActiveTrue() throws HHDomainException {
 
 		try {

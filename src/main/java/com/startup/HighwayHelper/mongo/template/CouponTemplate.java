@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
 import com.startup.HighwayHelper.exception.HHDomainException;
@@ -54,6 +55,18 @@ public class CouponTemplate extends AbstractMongoTemplate {
 
 	}
 	
+	/** Sets the active flag of the coupon with this code; returns the number of coupons matched. */
+	public long updateActiveStatus(String couponCode, boolean active) throws HHDomainException {
+		try {
+			Query query = new Query(Criteria.where(CouponDBObject.CouponDBObjectPaths.CODE).is(couponCode));
+			return mongoOps().updateFirst(query, new Update().set(CouponDBObject.CouponDBObjectPaths.ACTIVE, active),
+					CouponDBObject.class).getMatchedCount();
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	public List<CouponDBObject> findByActive() throws HHDomainException {
 		List<CouponDBObject> couponDBObject = null;
 		try {

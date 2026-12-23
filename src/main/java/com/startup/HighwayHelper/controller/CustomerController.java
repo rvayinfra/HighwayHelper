@@ -2,15 +2,22 @@ package com.startup.HighwayHelper.controller;
 
 import java.io.IOException;
 import java.math.BigInteger;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,9 +38,19 @@ import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
 import com.startup.HighwayHelper.mongo.service.CustomerDomainService;
 import com.startup.HighwayHelper.mongo.service.OrderDomainService;
 import com.startup.HighwayHelper.request.CustomerSignUpRequest;
+import com.startup.HighwayHelper.request.MyDetailsRequest;
+import com.startup.HighwayHelper.response.MyDetailsResponse;
+import com.startup.HighwayHelper.response.MyOrdersResponse;
+import com.startup.HighwayHelper.response.Response;
+import com.startup.HighwayHelper.response.RestaurantsVisitedResponse;
+import com.startup.HighwayHelper.utils.CustomerOrderUtils;
+import com.startup.HighwayHelper.utils.MyDetailsUtils;
 import com.startup.HighwayHelper.response.BusinessListResponse;
 import com.startup.HighwayHelper.response.CustomerSignInResponse;
 import com.startup.HighwayHelper.response.CustomerSignUpResponse;
+import com.startup.HighwayHelper.response.MenuItemList;
+import com.startup.HighwayHelper.response.MenuListResonse;
+import com.startup.HighwayHelper.utils.OperatingHoursUtils;
 import com.startup.HighwayHelper.service.CustomerAuthService;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
@@ -212,14 +229,15 @@ public class CustomerController {
 
 	}
 
-	@Operation(summary = "The restraunts would be returned by taking origin and destination with boundary points should be considered as Edges of polygon. Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.")
+	@Operation(summary = "The restraunts would be returned by taking origin and destination with boundary points should be considered as Edges of polygon. Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed. Optional currentTime (ISO-8601 with offset) is the time at which operating hours and menu availability are checked; the server time is used when it is missing.")
 	@PostMapping(path = "/getBusinessListWithinShape")
 	public BusinessListResponse getBusinessListWithInShape(@RequestBody GetBusinessListRequest request)
 			throws HHDomainException, ApiException, InterruptedException, IOException {
 
 		try {
+			ZonedDateTime time = toBusinessTime(request.getCurrentTime());
 			//Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.
-			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries());
+			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries(), time);
 
 			List<Location> locList = new ArrayList<>();
 			boolean routeFilterApplied = false;
@@ -266,6 +284,270 @@ public class CustomerController {
 
 	}
 
+	@Operation(summary = "Customer app menu: only the items that can be ordered at the time (restaurant open, item available, category enabled, inside the category's or item's availability hours), grouped by category. Optional currentTime (ISO-8601 with offset, '+' URL-encoded as %2B) is the time used; the server time is used when it is missing.")
+	@PreAuthorize("hasAnyAuthority('SCOPE_CUSTOMER','SCOPE_ADMIN','SCOPE_SUPERUSER')")
+	@GetMapping(path = "/getMenuList/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuListResonse getCustomerMenuList(@PathVariable String businessId,
+			@RequestParam(name = "currentTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime currentTime)
+			throws HHDomainException {
+
+		log.debug("Received a request to get customer menu for business: " + businessId);
+		BusinessDBObject business = businessDomainService.findBusinessbyId(businessId);
+		// Customers never see deleted or not fully approved restaurants
+		if (business == null || !HighwayHelperConstants.APPROVED.equalsIgnoreCase(business.getApprovalStatus())
+				|| !HighwayHelperConstants.APPROVED.equalsIgnoreCase(business.getSecondLevelApprovalStatus())) {
+			return new MenuListResonse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId, null,
+					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+		}
+		MenuItemList menu = businessDomainService.buildCustomerMenu(business, toBusinessTime(currentTime));
+		return new MenuListResonse(HighwayHelperConstants.HH_MENU_RETRIEVED_SUCCESSFUL_CODE, businessId, menu,
+				HighwayHelperConstants.HH_MENU_RETRIEVED_SUCCESSFUL_MESSAGE);
+	}
+
+	/** The customer's time in the business time zone, or now when not given. */
+	private ZonedDateTime toBusinessTime(OffsetDateTime currentTime) {
+		return currentTime == null ? ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE)
+				: currentTime.atZoneSameInstant(OperatingHoursUtils.BUSINESS_ZONE);
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "My Details of the logged in customer. detailsAdded false means the app shows 'No Details Added'")
+	@GetMapping(path = "/myDetails", produces = MediaType.APPLICATION_JSON_VALUE)
+	public MyDetailsResponse getMyDetails() {
+
+		CustomerDBObject customer;
+		try {
+			customer = customerDomainService.findCustomerById(jwtUtils.getUserDetailsFromContext().getUserId());
+		} catch (HHDomainException e) {
+			return new MyDetailsResponse(e.getCode(), e.getMessage());
+		}
+		boolean added = MyDetailsUtils.hasDetails(customer);
+		MyDetailsResponse response = new MyDetailsResponse(HighwayHelperConstants.HH_MY_DETAILS_RETRIEVED_CODE,
+				added ? HighwayHelperConstants.HH_MY_DETAILS_RETRIEVED_MESSAGE
+						: HighwayHelperConstants.HH_MY_DETAILS_EMPTY_MESSAGE);
+		response.setDetailsAdded(added);
+		// The login number is shown even before details are added (Add My Details pre-fills it)
+		response.setDetails(MyDetailsUtils.toDetails(customer));
+		return response;
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "Add or edit My Details. A new mobile number is kept pending and an OTP is sent to it; call /myDetails/verifyMobile to switch")
+	@PutMapping(path = "/myDetails", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public MyDetailsResponse saveMyDetails(@RequestBody @Valid MyDetailsRequest request) {
+
+		try {
+			CustomerDBObject customer = customerDomainService
+					.findCustomerById(jwtUtils.getUserDetailsFromContext().getUserId());
+			boolean firstSave = !MyDetailsUtils.hasDetails(customer);
+			boolean mobileChange = MyDetailsUtils.isMobileChange(customer, request.getMobileNumber());
+
+			// Refuse the whole save, so the customer can correct the number and try again
+			if (mobileChange && isMobileNumberUsedByOther(request.getMobileNumber(), customer.getId())) {
+				return new MyDetailsResponse(HighwayHelperConstants.MOBILE_NUMBER_ALREADY_EXISTS_CODE,
+						HighwayHelperConstants.HH_MOBILE_NUMBER_IN_USE_MESSAGE);
+			}
+
+			MyDetailsUtils.applyDetails(customer, request);
+			// Sending the current number (or none) cancels an earlier, unverified change
+			customer.setPendingMobileNumber(mobileChange ? request.getMobileNumber() : null);
+			customer.setUpdatedDate(new java.util.Date());
+			customerDomainService.updateCustomer(customer);
+
+			if (mobileChange) {
+				// ?? Twilio call to send the OTP to the new number (same placeholder as signup)
+				log.info("OTP requested for mobile number change of customer " + customer.getId());
+			}
+
+			MyDetailsResponse response = firstSave
+					? new MyDetailsResponse(HighwayHelperConstants.HH_MY_DETAILS_SAVED_CODE,
+							HighwayHelperConstants.HH_MY_DETAILS_SAVED_MESSAGE)
+					: new MyDetailsResponse(HighwayHelperConstants.HH_MY_DETAILS_UPDATED_CODE,
+							HighwayHelperConstants.HH_MY_DETAILS_UPDATED_MESSAGE);
+			if (mobileChange) {
+				response.setMessage(response.getMessage() + HighwayHelperConstants.HH_MOBILE_OTP_SENT_MESSAGE);
+			}
+			response.setDetailsAdded(true);
+			response.setMobileVerificationRequired(mobileChange);
+			response.setDetails(MyDetailsUtils.toDetails(customer));
+			return response;
+
+		} catch (HHDomainException e) {
+			return new MyDetailsResponse(e.getCode(), e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "Verify the OTP sent to the pending mobile number; on success it becomes the customer's mobile number")
+	@PostMapping(path = "/myDetails/verifyMobile", produces = MediaType.APPLICATION_JSON_VALUE)
+	public MyDetailsResponse verifyMobileChange(@RequestParam String otp) {
+
+		try {
+			CustomerDBObject customer = customerDomainService
+					.findCustomerById(jwtUtils.getUserDetailsFromContext().getUserId());
+			BigInteger pending = customer.getPendingMobileNumber();
+
+			if (pending == null) {
+				return new MyDetailsResponse(HighwayHelperConstants.HH_NO_PENDING_MOBILE_CODE,
+						HighwayHelperConstants.HH_NO_PENDING_MOBILE_MESSAGE);
+			}
+			if (!validateOtpWithTwilio(otp, otp)) {
+				return new MyDetailsResponse(HighwayHelperConstants.OTP_VERIFICATION_FAILED_CODE,
+						HighwayHelperConstants.OTP_VERIFICATION_FAILED_MESSAGE);
+			}
+			// Someone may have signed up with the number since it was requested
+			if (isMobileNumberUsedByOther(pending, customer.getId())) {
+				return new MyDetailsResponse(HighwayHelperConstants.MOBILE_NUMBER_ALREADY_EXISTS_CODE,
+						HighwayHelperConstants.HH_MOBILE_NUMBER_IN_USE_MESSAGE);
+			}
+
+			customer.setMobileNumber(pending);
+			customer.setMobileNumberVerified(true);
+			customer.setPendingMobileNumber(null);
+			customer.setUpdatedDate(new java.util.Date());
+			customerDomainService.updateCustomer(customer);
+
+			MyDetailsResponse response = new MyDetailsResponse(HighwayHelperConstants.HH_MOBILE_NUMBER_UPDATED_CODE,
+					HighwayHelperConstants.HH_MOBILE_NUMBER_UPDATED_MESSAGE);
+			response.setDetailsAdded(MyDetailsUtils.hasDetails(customer));
+			response.setDetails(MyDetailsUtils.toDetails(customer));
+			return response;
+
+		} catch (HHDomainException e) {
+			// A unique index on mobileNumber surfaces here as code 30
+			return new MyDetailsResponse(e.getCode(), e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "Clears name, email and gender (and any pending mobile change). The account, login number and orders stay")
+	@DeleteMapping(path = "/myDetails", produces = MediaType.APPLICATION_JSON_VALUE)
+	public MyDetailsResponse deleteMyDetails() {
+
+		try {
+			CustomerDBObject customer = customerDomainService
+					.findCustomerById(jwtUtils.getUserDetailsFromContext().getUserId());
+			customer.setFirstName(null);
+			customer.setLastName(null);
+			customer.setEmail(null);
+			customer.setGender(null);
+			customer.setPendingMobileNumber(null);
+			customer.setUpdatedDate(new java.util.Date());
+			customerDomainService.updateCustomer(customer);
+
+			MyDetailsResponse response = new MyDetailsResponse(HighwayHelperConstants.HH_MY_DETAILS_DELETED_CODE,
+					HighwayHelperConstants.HH_MY_DETAILS_DELETED_MESSAGE);
+			response.setDetailsAdded(false);
+			response.setDetails(MyDetailsUtils.toDetails(customer));
+			return response;
+		} catch (HHDomainException e) {
+			return new MyDetailsResponse(e.getCode(), e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "Deletes the customer account. Refused while an order is active. Orders are kept for the restaurants with the customer name replaced")
+	@DeleteMapping(path = "/account", produces = MediaType.APPLICATION_JSON_VALUE)
+	public Response deleteAccount() {
+
+		try {
+			String customerId = jwtUtils.getUserDetailsFromContext().getUserId();
+			// Fails with code 31 if the account is already gone
+			customerDomainService.findCustomerById(customerId);
+
+			List<OrderDTO> orders = orderDomainService.findAllbyCustomerID(customerId);
+			if (orders != null && CustomerOrderUtils.hasActiveOrder(orders)) {
+				return new Response(HighwayHelperConstants.HH_ACCOUNT_HAS_ACTIVE_ORDER_CODE,
+						HighwayHelperConstants.HH_ACCOUNT_HAS_ACTIVE_ORDER_MESSAGE);
+			}
+
+			orderDomainService.anonymiseCustomer(customerId, HighwayHelperConstants.HH_DELETED_CUSTOMER_NAME);
+			customerDomainService.deleteCustomer(customerId);
+			log.info("Customer account " + customerId + " deleted by the customer");
+
+			return new Response(HighwayHelperConstants.HH_ACCOUNT_DELETED_CODE,
+					HighwayHelperConstants.HH_ACCOUNT_DELETED_MESSAGE);
+		} catch (HHDomainException e) {
+			return new Response(e.getCode(), e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "My Orders: paid orders of the logged in customer, newest first. Active = not yet completed (always all of them); Past = completed or rejected, paged with page (from 0) and size (1-50, default 10)")
+	@GetMapping(path = "/myOrders", produces = MediaType.APPLICATION_JSON_VALUE)
+	public MyOrdersResponse getMyOrders(@RequestParam(defaultValue = "0") int page,
+			@RequestParam(required = false) Integer size) {
+
+		int pageSize = size == null ? HighwayHelperConstants.HH_ORDER_PAGE_SIZE_DEFAULT : size;
+		if (page < 0 || pageSize < 1 || pageSize > HighwayHelperConstants.HH_ORDER_PAGE_SIZE_MAX) {
+			return new MyOrdersResponse(HighwayHelperConstants.HH_INVALID_PAGE_CODE,
+					HighwayHelperConstants.HH_INVALID_PAGE_MESSAGE);
+		}
+
+		try {
+			String customerId = jwtUtils.getUserDetailsFromContext().getUserId();
+			List<OrderDTO> active = orderDomainService.findActiveCustomerOrders(customerId);
+			List<OrderDTO> past = orderDomainService.findPastCustomerOrders(customerId, page, pageSize);
+			long pastTotal = orderDomainService.countPastCustomerOrders(customerId);
+
+			MyOrdersResponse response = new MyOrdersResponse(HighwayHelperConstants.HH_MY_ORDERS_RETRIEVED_CODE,
+					HighwayHelperConstants.HH_MY_ORDERS_RETRIEVED_MESSAGE);
+			// The queries already select and sort; the card helpers keep the same rules as the unit tests
+			response.setActiveOrders(CustomerOrderUtils.activeCards(active));
+			response.setPastOrders(CustomerOrderUtils.pastCards(past));
+			response.setPastPage(page);
+			response.setPastPageSize(pageSize);
+			response.setPastTotal(pastTotal);
+			response.setHasMorePast(CustomerOrderUtils.hasMore(page, pageSize, pastTotal));
+			return response;
+		} catch (HHDomainException e) {
+			return new MyOrdersResponse(e.getCode(), e.getMessage());
+		}
+	}
+
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@Operation(summary = "Restaurants Visited: each restaurant the customer has a paid, not rejected order from, once, most recent first")
+	@GetMapping(path = "/restaurantsVisited", produces = MediaType.APPLICATION_JSON_VALUE)
+	public RestaurantsVisitedResponse getRestaurantsVisited() {
+
+		try {
+			List<OrderDTO> orders = orderDomainService
+					.findAllbyCustomerID(jwtUtils.getUserDetailsFromContext().getUserId());
+			List<RestaurantsVisitedResponse.VisitedRestaurant> restaurants = new ArrayList<>();
+
+			for (CustomerOrderUtils.Visit visit : CustomerOrderUtils.visits(orders == null ? new ArrayList<>() : orders)) {
+				// Deleted restaurants are left out: their name may be reused and images are no longer served
+				BusinessDBObject business = businessDomainService.findBusinessbyId(visit.businessId);
+				if (business == null) {
+					continue;
+				}
+				String cover = business.getImages() == null || business.getImages().isEmpty() ? null
+						: business.getImages().get(0).getId();
+				restaurants.add(new RestaurantsVisitedResponse.VisitedRestaurant(business.getId(), business.getName(),
+						business.getRating(), cover, visit.orderCount, visit.lastOrderDateTime));
+			}
+
+			RestaurantsVisitedResponse response = new RestaurantsVisitedResponse(
+					HighwayHelperConstants.HH_RESTAURANTS_VISITED_CODE,
+					HighwayHelperConstants.HH_RESTAURANTS_VISITED_MESSAGE);
+			response.setRestaurants(restaurants);
+			return response;
+		} catch (HHDomainException e) {
+			return new RestaurantsVisitedResponse(e.getCode(), e.getMessage());
+		}
+	}
+
+	private boolean isMobileNumberUsedByOther(BigInteger mobileNumber, String customerId) throws HHDomainException {
+		try {
+			return !customerDomainService.findByMobileNumber(mobileNumber).getId().equals(customerId);
+		} catch (HHDomainException e) {
+			if (HighwayHelperConstants.CUSTOMER_NOT_FOUND_CODE.equals(e.getCode())) {
+				return false;
+			}
+			throw e;
+		}
+	}
+
 	private boolean validateOtpWithTwilio(String otpId, String otp) {
 
 		// ?? This has to be replaced with the real logic of twilio call for otp
@@ -276,7 +558,8 @@ public class CustomerController {
 
 	/**
 	 * Customers only see businesses that passed both approval levels (so never
-	 * pending or rejected ones) and are open right now.
+	 * pending or rejected ones), are open right now and have at least one menu item
+	 * that can be ordered in the current session.
 	 */
 	private List<BusinessDTO> filterOpenBusinesses(List<BusinessDTO> businessList) {
 		// Mutable list, as includeBusinessOfRunningOrder may add to it
@@ -284,6 +567,7 @@ public class CustomerController {
 				.filter(b -> HighwayHelperConstants.APPROVED.equalsIgnoreCase(b.getApprovalStatus())
 						&& HighwayHelperConstants.APPROVED.equalsIgnoreCase(b.getSecondLevelApprovalStatus()))
 				.filter(b -> Boolean.TRUE.equals(b.getIsOpenNow()))
+				.filter(BusinessDTO::isHasAvailableMenuItems)
 				.collect(Collectors.toCollection(ArrayList::new));
 	}
 

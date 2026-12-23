@@ -19,7 +19,11 @@ import com.mongodb.client.model.geojson.Position;
 import com.mongodb.client.result.UpdateResult;
 import com.startup.HighwayHelper.dto.BusinessDTO;
 import com.startup.HighwayHelper.exception.HHDomainException;
+import com.startup.HighwayHelper.mongo.model.Address;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
+import com.startup.HighwayHelper.mongo.model.CategorySetting;
+import com.startup.HighwayHelper.response.Category;
+import com.startup.HighwayHelper.response.MenuItemList;
 import com.startup.HighwayHelper.mongo.model.Location;
 import com.startup.HighwayHelper.mongo.model.MealSession;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
@@ -128,14 +132,18 @@ public class BusinessDomainService {
 	}
 	
 	
-	public List<BusinessDTO> findBusinessesWithinShape(List<Location> edges)
+	/**
+	 * Businesses inside the polygon, with isOpenNow, temporarilyClosed and menu
+	 * availability worked out at the given time (the customer's time, or now).
+	 */
+	public List<BusinessDTO> findBusinessesWithinShape(List<Location> edges, ZonedDateTime time)
 			throws HHDomainException {
 
 		try {
 
 			List<BusinessDTO> businessList = new ArrayList<>();
 			businessTemplate.findBusinessesWithinShape(edges).forEach((businessDBObj) -> {
-				businessList.add(transformToBusinessDTO(businessDBObj));
+				businessList.add(transformToBusinessDTO(businessDBObj, time));
 			});
 			return businessList;
 
@@ -220,15 +228,29 @@ public class BusinessDomainService {
 	}
 
 	public BusinessDTO transformToBusinessDTO(BusinessDBObject businessDBObject) {
+		return transformToBusinessDTO(businessDBObject, ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE));
+	}
+
+	/** isOpenNow, temporarilyClosed and menu availability are worked out at the given time. */
+	public BusinessDTO transformToBusinessDTO(BusinessDBObject businessDBObject, ZonedDateTime time) {
 
 		BusinessDTO businessDTO = new BusinessDTO();
 		businessDTO.setId(businessDBObject.getId());
 		businessDTO.setType(businessDBObject.getType());
 		businessDTO.setName(businessDBObject.getName());
-		businessDTO.setAddress(businessDBObject.getAddress());
-		List<Double> position = businessDBObject.getAddress().getPoint().getCoordinates().getValues();
-		businessDTO.getAddress().setLocation(new Location(position.get(1),position.get(0)));
-		businessDTO.getAddress().setPoint(null);
+		// Copy the address: the DTO replaces the point with location, the DB object must keep its point
+		Address source = businessDBObject.getAddress();
+		Address address = new Address();
+		address.setLine1(source.getLine1());
+		address.setLine2(source.getLine2());
+		address.setLandmark(source.getLandmark());
+		address.setPincode(source.getPincode());
+		address.setDistrict(source.getDistrict());
+		address.setState(source.getState());
+		address.setCountry(source.getCountry());
+		List<Double> position = source.getPoint().getCoordinates().getValues();
+		address.setLocation(new Location(position.get(1), position.get(0)));
+		businessDTO.setAddress(address);
 		businessDTO.setPhoneNo(businessDBObject.getPhoneNo());
 		businessDTO.setOwnerInfo(businessDBObject.getOwnerInfo());
 		businessDTO.setCreatedDate(businessDBObject.getCreatedDate());
@@ -237,16 +259,106 @@ public class BusinessDomainService {
 		businessDTO.setCertificates(businessDBObject.getCertificates());
 		businessDTO.setApprovalData(businessDBObject.getApprovalData());
 		businessDTO.setImages(businessDBObject.getImages());
+		businessDTO.setRating(businessDBObject.getRating());
 		businessDTO.setSecondLevelApprovalStatus(businessDBObject.getSecondLevelApprovalStatus());
 		businessDTO.setOperatingHours(businessDBObject.getOperatingHours());
 		boolean temporarilyClosed = OperatingHoursUtils.isTemporarilyClosedAt(businessDBObject.getTemporarilyClosed(),
-				businessDBObject.getReopenAt(), ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE));
+				businessDBObject.getReopenAt(), time);
 		businessDTO.setTemporarilyClosed(temporarilyClosed);
 		businessDTO.setReopenAt(temporarilyClosed ? businessDBObject.getReopenAt() : null);
-		businessDTO.setIsOpenNow(OperatingHoursUtils.isOpenNow(businessDBObject));
+		businessDTO.setIsOpenNow(OperatingHoursUtils.isOpenAt(businessDBObject, time));
 		businessDTO.setSessionTimings(MenuSessionUtils.effectiveTimings(businessDBObject));
+		businessDTO.setHasAvailableMenuItems(hasAvailableMenuItems(businessDBObject, time));
 		return businessDTO;
 
+	}
+
+	/** True if a customer could order at least one item at the time (same rule as the customer menu). */
+	private boolean hasAvailableMenuItems(BusinessDBObject business, ZonedDateTime time) {
+		return !CollectionUtils.isEmpty(business.getMenuItems()) && business.getMenuItems().stream()
+				.anyMatch(item -> MenuSessionUtils.isItemAvailableAt(business, item, time));
+	}
+
+	/**
+	 * Menu for the restaurant app: every item, grouped by category, with each
+	 * category's settings (enabled, override hours) so they can be edited.
+	 */
+	public MenuItemList buildRestaurantMenu(BusinessDBObject business, ZonedDateTime time) {
+		MenuItemList menu = menuHeader(business, time);
+		menu.setCategories(groupByCategory(business, business.getMenuItems(), true));
+		return menu;
+	}
+
+	/**
+	 * Menu for the customer app: only items a customer can order at the time (restaurant
+	 * open, item available, category enabled, inside the category's or item's hours).
+	 * Empty categories are left out.
+	 */
+	public MenuItemList buildCustomerMenu(BusinessDBObject business, ZonedDateTime time) {
+		MenuItemList menu = menuHeader(business, time);
+		List<MenuItem> items = !menu.getIsOpenNow() || CollectionUtils.isEmpty(business.getMenuItems())
+				? List.of()
+				: business.getMenuItems().stream()
+						.filter(item -> MenuSessionUtils.isItemAvailableAt(business, item, time)).toList();
+		menu.setCategories(groupByCategory(business, items, false));
+		return menu;
+	}
+
+	private MenuItemList menuHeader(BusinessDBObject business, ZonedDateTime time) {
+		MenuItemList menu = new MenuItemList();
+		menu.setIsOpenNow(OperatingHoursUtils.isOpenAt(business, time));
+		menu.setActiveSessions(MenuSessionUtils.activeSessions(business, time));
+		menu.setNextSession(MenuSessionUtils.nextSession(business, time));
+		menu.setSessionTimings(MenuSessionUtils.effectiveTimings(business));
+		return menu;
+	}
+
+	private List<Category> groupByCategory(BusinessDBObject business, List<MenuItem> items, boolean restaurantView) {
+		List<Category> categories = new ArrayList<>();
+		if (CollectionUtils.isEmpty(items)) {
+			return categories;
+		}
+		// Keeps the order in which categories first appear in the menu
+		Map<String, List<MenuItem>> grouped = items.stream()
+				.collect(Collectors.groupingBy(MenuItem::getCategory, java.util.LinkedHashMap::new, Collectors.toList()));
+		for (var entry : grouped.entrySet()) {
+			Category category = new Category();
+			category.setName(entry.getKey());
+			category.setItemList(entry.getValue());
+			CategorySetting setting = MenuSessionUtils.categorySetting(business, entry.getKey());
+			if (setting != null && !CollectionUtils.isEmpty(setting.getAvailableHours())) {
+				category.setAvailableHours(setting.getAvailableHours());
+			}
+			if (restaurantView) {
+				category.setEnabled(setting == null || !Boolean.FALSE.equals(setting.getEnabled()));
+			}
+			categories.add(category);
+		}
+		return categories;
+	}
+
+	/** True if any menu item of the business is in the category (case ignored). */
+	public boolean hasCategory(BusinessDBObject business, String category) {
+		return business.getMenuItems() != null && business.getMenuItems().stream()
+				.anyMatch(item -> item.getCategory() != null && item.getCategory().equalsIgnoreCase(category));
+	}
+
+	/** Replaces the settings of one category (matched ignoring case). */
+	public void updateCategorySetting(BusinessDBObject business, CategorySetting setting, String userName)
+			throws HHDomainException {
+		List<CategorySetting> settings = business.getCategorySettings() == null ? new ArrayList<>()
+				: new ArrayList<>(business.getCategorySettings());
+		settings.removeIf(s -> s == null || s.getName() == null || s.getName().equalsIgnoreCase(setting.getName()));
+		// A category with default settings needs no entry
+		boolean isDefault = !Boolean.FALSE.equals(setting.getEnabled())
+				&& CollectionUtils.isEmpty(setting.getAvailableHours());
+		if (!isDefault) {
+			settings.add(setting);
+		}
+		Map<String, Object> updateMap = new HashMap<>();
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.CATEGORYSETTINGS, settings);
+		addModifiedInfo(updateMap, userName);
+		businessTemplate.updateBusinessFieldsbyId(business.getId(), updateMap);
 	}
 
 	public MenuItem addMenuItem(@Valid MenuItemRequest menuItemRequest, BusinessDBObject businessDBObjet)
@@ -254,8 +366,11 @@ public class BusinessDomainService {
 		MenuItem menuItemObj = transformToMenuItem(menuItemRequest, businessDBObjet.getName());
 		try {
 			List<MenuItem> dbMenuItem = businessDBObjet.getMenuItems();
-			if (CollectionUtils.isEmpty(dbMenuItem)) {
+			if (dbMenuItem == null) {
+				// Keep the new list on the business, so the next item of addMenuItemList
+				// adds to it instead of starting again (only the last item was saved)
 				dbMenuItem = new ArrayList<>();
+				businessDBObjet.setMenuItems(dbMenuItem);
 			}
 			if (menuItemObj.getId() == null) {
 				// Next number after the highest existing one, so ids stay unique after deletes
@@ -379,9 +494,19 @@ public class BusinessDomainService {
 		if (businessRequest.getOwnerInfo() != null && businessRequest.getOwnerInfo().getName() != null) {
 			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OWNERINFO, businessRequest.getOwnerInfo());
 		}
-		if (businessRequest.getAddress() != null && businessRequest.getAddress().getPoint() != null) {
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.ADDRESS, businessRequest.getAddress());
+		if (businessRequest.getAddress() != null) {
+			// Clients send location (lat/long), never the GeoJSON point, so merge the given
+			// fields into the stored address and rebuild the point from the location
+			Address merged = mergeAddress(businessDBObjet.getAddress(), businessRequest.getAddress());
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.ADDRESS, merged);
+			if (StringUtils.hasText(merged.getState())) {
+				updateMap.put(BusinessDBObject.BusinessDBObjectPaths.REGION, merged.getState());
+			}
 		}
+		if (updateMap.isEmpty()) {
+			return businessDBObjet.getId();
+		}
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new Date());
 		try {
 			businessTemplate.updateBusinessFieldsbyId(businessDBObjet.getId(), updateMap);
 		} catch (HHDomainException e) {
@@ -391,10 +516,56 @@ public class BusinessDomainService {
 		return businessDBObjet.getId();
 	}
 
+	/** Copies the non-blank fields of the update onto the stored address. */
+	private Address mergeAddress(Address current, Address update) {
+		Address merged = current == null ? new Address() : current;
+		if (StringUtils.hasText(update.getLine1())) {
+			merged.setLine1(update.getLine1());
+		}
+		if (update.getLine2() != null) {
+			merged.setLine2(update.getLine2());
+		}
+		if (update.getLandmark() != null) {
+			merged.setLandmark(update.getLandmark());
+		}
+		if (StringUtils.hasText(update.getPincode())) {
+			merged.setPincode(update.getPincode());
+		}
+		if (StringUtils.hasText(update.getDistrict())) {
+			merged.setDistrict(update.getDistrict());
+		}
+		if (StringUtils.hasText(update.getState())) {
+			merged.setState(update.getState());
+		}
+		if (StringUtils.hasText(update.getCountry())) {
+			merged.setCountry(update.getCountry());
+		}
+		Location location = update.getLocation();
+		if (location != null && (location.getLatitude() != 0 || location.getLongitude() != 0)) {
+			merged.setPoint(new Point(
+					new Position(Arrays.asList(location.getLongitude(), location.getLatitude()))));
+		} else if (update.getPoint() != null) {
+			merged.setPoint(update.getPoint());
+		}
+		// location is transient; the point is what gets stored
+		merged.setLocation(null);
+		return merged;
+	}
+
 	public void updateOperatingHours(BusinessDBObject businessDBObj, List<TimeSlot> operatingHours, String userName)
 			throws HHDomainException {
 		Map<String, Object> updateMap = new HashMap<>();
 		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OPERATINGHOURS, operatingHours);
+		addModifiedInfo(updateMap, userName);
+		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
+	}
+
+	/** Saves hours and sessions in one update, so they never disagree in the database. */
+	public void updateOperatingHoursAndSessions(BusinessDBObject businessDBObj, List<TimeSlot> operatingHours,
+			List<SessionTiming> sessionTimings, String userName) throws HHDomainException {
+		Map<String, Object> updateMap = new HashMap<>();
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OPERATINGHOURS, operatingHours);
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SESSIONTIMINGS, sessionTimings);
 		addModifiedInfo(updateMap, userName);
 		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
 	}

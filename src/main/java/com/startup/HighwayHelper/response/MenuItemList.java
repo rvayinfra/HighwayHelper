@@ -11,7 +11,10 @@ import lombok.Data;
 public class MenuItemList {
 	List<Category> categories;
 
-	// Sessions running right now (India time), e.g. [LUNCH]
+	// Whether the restaurant is open at the time used (now, or the customer's currentTime)
+	Boolean isOpenNow;
+
+	// Sessions running at the time used (India time), e.g. [LUNCH]
 	List<MealSession> activeSessions;
 
 	// The next session to start, null if none

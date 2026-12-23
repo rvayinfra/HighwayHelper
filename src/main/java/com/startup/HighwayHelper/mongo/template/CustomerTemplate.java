@@ -33,6 +33,17 @@ public class CustomerTemplate extends AbstractMongoTemplate {
 
 	}
 
+	/** Hard deletes the customer document. */
+	public void deleteById(String customerId) throws HHDomainException {
+		try {
+			mongoOps().remove(new Query(Criteria.where("_id").is(new org.bson.types.ObjectId(customerId))),
+					CustomerDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	public CustomerDBObject findByMobileNumber(BigInteger mobileNumber) throws HHDomainException {
 		CustomerDBObject customerDBObject = null;
 		try {

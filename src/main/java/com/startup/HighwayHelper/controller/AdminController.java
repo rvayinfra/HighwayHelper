@@ -125,13 +125,24 @@ public class AdminController {
 		if (slotError != null) {
 			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_OPERATING_HOURS_CODE, null, slotError);
 		}
-		// Session timings are optional at onboarding, validate only when given
-		if (!CollectionUtils.isEmpty(onBoardBusinessRequest.getSessionTimings())) {
-			String sessionError = MenuSessionUtils.validateTimings(onBoardBusinessRequest.getSessionTimings());
-			if (sessionError != null) {
-				return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_SESSION_TIMINGS_CODE, null,
-						sessionError);
+		// Session timings are optional at onboarding; when not given the defaults apply,
+		// and those must fit the operating hours too
+		boolean customSessions = !CollectionUtils.isEmpty(onBoardBusinessRequest.getSessionTimings());
+		String sessionError = customSessions ? MenuSessionUtils.validateTimings(onBoardBusinessRequest.getSessionTimings())
+				: null;
+		if (sessionError == null) {
+			sessionError = MenuSessionUtils.validateTimingsWithinOperatingHours(
+					customSessions ? onBoardBusinessRequest.getSessionTimings()
+							: HighwayHelperConstants.DEFAULT_SESSION_TIMINGS,
+					onBoardBusinessRequest.getOperatingHours());
+			if (sessionError != null && !customSessions) {
+				sessionError = "Default s" + sessionError.substring(1)
+						+ ". Send sessionTimings that fit the operating hours.";
 			}
+		}
+		if (sessionError != null) {
+			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_SESSION_TIMINGS_CODE, null,
+					sessionError);
 		}
 		try {
 			var authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -990,29 +1001,28 @@ public class AdminController {
 
 		Response response = new Response();
 
-		// deleting the object from s3 bucket
-		if (awsS3Utils.deleteSpecificFileOnS3Bucket(filePath)) {
-
-			// Delete the entry from the database
-			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
-
-			businessDBObjet.getImages().removeIf(x -> x.getId().equals(imageId));
-
-			Map<String, Object> updateMap = new HashMap<>();
-			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.IMAGES, businessDBObjet.getImages());
-			// Saving the new collection to DB
-			businessDomainService.updateBusinessFieldsbyId(id, updateMap);
-
-			response.setCode(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_CODE);
-			response.setMessage(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE);
-
-		} else {
-			// Some error occured, Eiether the image is not present in s3 bucket or some
-			// error in communicating with S3 Bucket
-			response.setCode(HighwayHelperConstants.INTERNAL_ERROR_CODE);
-			response.setMessage(HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+		if (businessDBObjet == null || CollectionUtils.isEmpty(businessDBObjet.getImages())
+				|| businessDBObjet.getImages().stream().noneMatch(x -> imageId.equals(x.getId()))) {
+			response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_CODE);
+			response.setMessage("Image not found");
+			return response;
 		}
 
+		// Remove the entry from the database first, so the image stops being served even
+		// if the S3 delete fails
+		businessDBObjet.getImages().removeIf(x -> imageId.equals(x.getId()));
+		Map<String, Object> updateMap = new HashMap<>();
+		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.IMAGES, businessDBObjet.getImages());
+		businessDomainService.updateBusinessFieldsbyId(id, updateMap);
+
+		// The S3 key is the folder followed by the image id (same as upload)
+		if (!awsS3Utils.deleteSpecificFileOnS3Bucket(filePath.concat(imageId))) {
+			log.warn("Business image " + imageId + " removed from business " + id + " but not from S3");
+		}
+
+		response.setCode(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_CODE);
+		response.setMessage(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE);
 		return response;
 
 	}
@@ -1030,33 +1040,29 @@ public class AdminController {
 
 		Response response = new Response();
 
-		//deleting the object from s3 bucket
-		if(awsS3Utils.deleteSpecificFileOnS3Bucket(filePath)) {
-
-			//Delete the entry from the database
-			BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
-
-			for (int i=0 ; i<businessDBObjet.getMenuItems().size() ; i++) {
-
-				if (menuId.equals(businessDBObjet.getMenuItems().get(i).getId())) {
-
-					//Removing the image entry from the database
-					businessDBObjet.getMenuItems().get(i).getImages().removeIf( x -> x.getId().equals(imageId));
-
-					businessDomainService.updateMenuItem(businessDBObjet.getMenuItems().get(i), businessDBObjet);
-				}
-			}
-
-			response.setCode(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_CODE);
-			response.setMessage(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE);
-
-		}
-		else {
-			//Some error occured, Eiether the image is not present in s3 bucket or some error in communicating with S3 Bucket
-			response.setCode(HighwayHelperConstants.INTERNAL_ERROR_CODE);
-			response.setMessage(HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(id);
+		MenuItem menuItem = businessDBObjet == null || businessDBObjet.getMenuItems() == null ? null
+				: businessDBObjet.getMenuItems().stream().filter(item -> menuId.equals(item.getId())).findFirst()
+						.orElse(null);
+		if (menuItem == null || CollectionUtils.isEmpty(menuItem.getImages())
+				|| menuItem.getImages().stream().noneMatch(x -> imageId.equals(x.getId()))) {
+			response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_CODE);
+			response.setMessage("Image not found");
+			return response;
 		}
 
+		// Remove the entry from the database first, so the image stops being served even
+		// if the S3 delete fails
+		menuItem.getImages().removeIf(x -> imageId.equals(x.getId()));
+		businessDomainService.updateMenuItem(menuItem, businessDBObjet);
+
+		// The S3 key is the folder followed by the image id (same as upload)
+		if (!awsS3Utils.deleteSpecificFileOnS3Bucket(filePath.concat(imageId))) {
+			log.warn("Menu image " + imageId + " removed from menu item " + menuId + " but not from S3");
+		}
+
+		response.setCode(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_CODE);
+		response.setMessage(HighwayHelperConstants.HH_IMAGE_DELETED_SUCCESSFULLY_MESSAGE);
 		return response;
 	}
 

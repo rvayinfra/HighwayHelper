@@ -125,7 +125,17 @@ public class OrdersController {
 				return response;
 			}
 
-			if (!OperatingHoursUtils.isOpenNow(businessDBObject)) {
+			// The customer's time is used only within 15 minutes of server time, else server time
+			ZonedDateTime serverNow = ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE);
+			ZonedDateTime orderTime = OperatingHoursUtils.trustedCustomerTime(createOrderRequest.getCurrentTime(),
+					serverNow, HighwayHelperConstants.CUSTOMER_TIME_TOLERANCE_MINUTES);
+			if (createOrderRequest.getCurrentTime() != null && orderTime == serverNow) {
+				log.warn("currentTime " + createOrderRequest.getCurrentTime() + " of order by customer "
+						+ createOrderRequest.getCustomerId() + " is more than "
+						+ HighwayHelperConstants.CUSTOMER_TIME_TOLERANCE_MINUTES + " minutes off, using server time");
+			}
+
+			if (!OperatingHoursUtils.isOpenAt(businessDBObject, orderTime)) {
 
 				response = new CreateOrderResponse();
 				response.setCode(HighwayHelperConstants.HH_RESTAURANT_CLOSED_CODE);
@@ -149,7 +159,7 @@ public class OrdersController {
 				}
 			}
 
-			if (businessDBObject != null && !areItemsInSession(createOrderRequest, businessDBObject)) {
+			if (businessDBObject != null && !areItemsInSession(createOrderRequest, businessDBObject, orderTime)) {
 
 				response = new CreateOrderResponse();
 				response.setCode(HighwayHelperConstants.HH_MENU_ITEM_NOT_AVAILABLE_CODE);
@@ -161,20 +171,25 @@ public class OrdersController {
 
 				response = new CreateOrderResponse();
 				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_CODE);
-				response.setCode(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+				response.setMessage(HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 				// Reject the request
 				return response;
 			}
 
-			double gstRate = 5.0;
-			double finalPrice = createOrderRequest.getFinalPrice();
-			double gstAmount = (finalPrice * gstRate) / 100;
-			double finalPayAmount = (finalPrice + gstAmount) * 100;
-			BigDecimal x = new BigDecimal(finalPayAmount);
-			BigDecimal rounded = x.setScale(0, RoundingMode.HALF_UP);
+			// All amounts stored and returned are in rupees (2 decimals). Only the amount
+			// sent to Razorpay is converted to paise.
+			BigDecimal gstRate = BigDecimal.valueOf(5);
+			BigDecimal discountedPrice = BigDecimal.valueOf(createOrderRequest.getFinalPrice());
+			BigDecimal gstAmount = discountedPrice.multiply(gstRate).divide(BigDecimal.valueOf(100), 2,
+					RoundingMode.HALF_UP);
+			BigDecimal payableRupees = discountedPrice.add(gstAmount).setScale(2, RoundingMode.HALF_UP);
+			BigDecimal payablePaise = payableRupees.movePointRight(2).setScale(0, RoundingMode.HALF_UP);
 			// Save the order to DB
 			OrderDTO orderDto = transformToOrderDTO(createOrderRequest);
-			orderDto.setGstPrice(gstAmount);
+			// Discount as validated on the server, not the value the client sent
+			orderDto.setDiscount(BigDecimal.valueOf(createOrderRequest.getPrice())
+					.subtract(discountedPrice).setScale(2, RoundingMode.HALF_UP).doubleValue());
+			orderDto.setGstPrice(gstAmount.doubleValue());
 			orderDto.setOrderStatus(OrderDBObject.OrderStatus.CREATED.toString());
 			orderDto.setPaymentStatus(OrderDBObject.PaymentStatus.PENDING.toString());
 			orderDto.setCreatedDateTime(Date.from(Instant.now()));
@@ -184,14 +199,15 @@ public class OrdersController {
 			orderDto = orderDomainService.save(orderDto);
 
 			// Create order with 3rd party API for the payment transaction ??Yet to be done
-			String paymentID = razorPayService.createRazorPayTrasaction(rounded, orderDto.getOrderId());
+			String paymentID = razorPayService.createRazorPayTrasaction(payablePaise, orderDto.getOrderId());
 
 			orderDto.setPaymentId(paymentID);
-			orderDto.setFinalPrice(finalPayAmount);
+			orderDto.setFinalPrice(payableRupees.doubleValue());
 			orderDomainService.save(orderDto);
 
 			// Populate the id in the response and push back
 			response = tranformToCreateOrderResponse(orderDto);
+			response.setAmountInPaise(payablePaise.longValueExact());
 			response.setCode(HighwayHelperConstants.HH_ORDER_CREATED_SUCCESSFULLY_CODE);
 			response.setMessage(HighwayHelperConstants.HH_ORDER_CREATED_SUCCESSFULLY_MESSASGE);
 
@@ -333,11 +349,13 @@ public class OrdersController {
 				OrdersListResponse response = new OrdersListResponse();
 				response.setOrdersList(Arrays.asList(order));
 				return response;
-				
-			} else {
 
-				throw new HHDomainException(HighwayHelperConstants.NO_CURRENT_ORDERS_CODE,
-						HighwayHelperConstants.NO_CURRENT_ORDERS_MESSAGE);
+			} else {
+				// Having no running order is a normal state, not a server error: 200 with an empty list
+				OrdersListResponse response = new OrdersListResponse(new java.util.ArrayList<>());
+				response.setCode(HighwayHelperConstants.NO_CURRENT_ORDERS_CODE);
+				response.setMessage(HighwayHelperConstants.NO_CURRENT_ORDERS_MESSAGE);
+				return response;
 			}
 
 		} catch (HHDomainException e) {
@@ -878,9 +896,12 @@ public class OrdersController {
 		// ?Promocode validity check
 
 		if (StringUtils.hasText(createOrderRequest.getCoupon())) {
-			CouponDBObject coupon = couponDomainService.findByCode(createOrderRequest.getCoupon());
+			CouponDBObject coupon = couponDomainService.findByCodeOrNull(createOrderRequest.getCoupon());
 
-			// Applicability (active, expiry, limits) is checked in createOrder before this
+			// Applicability is checked in createOrder; checked again so no path can apply an inactive coupon
+			if (coupon == null || !coupon.isActive()) {
+				return false;
+			}
 			double discount = couponDomainService.calculateDiscount(coupon, calculatedTotalCostWithoutDiscount);
 			double finalCost = calculatedTotalCostWithoutDiscount - discount;
 
@@ -899,20 +920,20 @@ public class OrdersController {
 	}
 
 	/**
-	 * True if every ordered item is available in the current session. Unknown item
-	 * ids are left to validateOrderRequest.
+	 * True if every ordered item can be ordered at the order time, by the same rule as
+	 * the customer menu (item available, category enabled, inside the category's or
+	 * item's hours). Unknown item ids are left to validateOrderRequest.
 	 */
-	private boolean areItemsInSession(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject) {
+	private boolean areItemsInSession(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject,
+			ZonedDateTime now) {
 
 		if (createOrderRequest.getItems() == null || businessObject.getMenuItems() == null) {
 			return true;
 		}
-		List<MealSession> activeSessions = MenuSessionUtils.activeSessions(businessObject,
-				ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE));
 		for (OrderItem orderItem : createOrderRequest.getItems()) {
 			for (MenuItem menuItem : businessObject.getMenuItems()) {
 				if (menuItem.getId() != null && menuItem.getId().equals(orderItem.getId())
-						&& !MenuSessionUtils.isItemAvailable(menuItem, activeSessions)) {
+						&& !MenuSessionUtils.isItemAvailableAt(businessObject, menuItem, now)) {
 					return false;
 				}
 			}
@@ -961,6 +982,7 @@ public class OrdersController {
 		cor.setCoupon(orderDTO.getCoupon());
 		cor.setPrice(orderDTO.getPrice());
 		cor.setDiscount(orderDTO.getDiscount());
+		cor.setGstPrice(orderDTO.getGstPrice());
 		cor.setFinalPrice(orderDTO.getFinalPrice());
 		cor.setOrderId(orderDTO.getOrderId());
 		cor.setPaymentId(orderDTO.getPaymentId());

@@ -1,5 +1,6 @@
 package com.startup.HighwayHelper.request;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonRootName;
@@ -34,5 +35,10 @@ public class CreateOrderRequest {
 	private double discount;
 
 	private double finalPrice;
+
+	// Optional ISO-8601 date-time with offset from the customer's device. Opening hours
+	// and item availability are checked at this time only when it is within
+	// CUSTOMER_TIME_TOLERANCE_MINUTES of the server time; otherwise server time is used.
+	private OffsetDateTime currentTime;
 
 }

@@ -8,7 +8,6 @@ import com.fasterxml.jackson.annotation.JsonRootName;
 import com.startup.HighwayHelper.validator.PastDateString;
 import com.startup.HighwayHelper.validator.PhoneNumber;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -25,17 +24,17 @@ public class CustomerSignUpRequest {
 	@Email(message = "The username supplied is not valid email address")
 	private String email;
 	
-	@NotBlank(message ="The Firstname should not be null or empty")
-	@NotNull(message ="The Firstname should not be null or empty")
+	// Optional: the customer can add it later on My Details
 	private String firstName;
 	
 	private String lastName;
 
+	// The only required field at signup
+	@NotNull(message = "The mobile number should not be empty")
 	@PhoneNumber(message = "Provided mobile number is invalid")
 	private BigInteger mobileNumber;
 	
-	@NotBlank(message ="The DOB should not be null or empty")
-	@NotNull(message ="The DOB should not be null or empty")
+	// Optional
 	@PastDateString(message="The DOB provided is future date or not in specified format" , pattern = "YYYY-DD-MM")
 	private String dateOfBirth;
 	

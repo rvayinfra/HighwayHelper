@@ -40,6 +40,10 @@ public class CustomerDomainService {
 		}
 	}
 
+	public void deleteCustomer(String customerId) throws HHDomainException {
+		customerTemplate.deleteById(customerId);
+	}
+
 	public CustomerDBObject findCustomerById(String UserId) throws HHDomainException {
 
 		try {

@@ -35,8 +35,14 @@ public class CreateOrderResponse {
 
 	private double discount;
 
+	// Rupees: price, discount, gstPrice and finalPrice (finalPrice = price - discount + gstPrice)
+	private double gstPrice;
+
 	private double finalPrice;
-	
+
+	// The same payable amount in paise, as sent to Razorpay (for the checkout SDK only)
+	private Long amountInPaise;
+
 	private int verificationCode;
 
 }
