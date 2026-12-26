@@ -9,7 +9,6 @@ import com.startup.HighwayHelper.mongo.model.Address;
 import com.startup.HighwayHelper.mongo.model.Certificate;
 import com.startup.HighwayHelper.mongo.model.Document;
 import com.startup.HighwayHelper.mongo.model.SessionTiming;
-import com.startup.HighwayHelper.mongo.model.TimeSlot;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 
 import lombok.Data;
@@ -45,24 +44,39 @@ public class BusinessDTO {
 
 	private String secondLevelApprovalStatus;
 
-	private List<TimeSlot> operatingHours;
-
 	private Boolean temporarilyClosed;
 
 	private Double rating;
 
 	private Date reopenAt;
 
-	// Business session timings (defaults when the business has not set any)
+	// Menu sessions (defaults when the business has not set any)
 	private List<SessionTiming> sessionTimings;
 
-	// Computed at response time from operatingHours and temporarilyClosed
+	private List<java.time.DayOfWeek> weeklyOff;
+
+	// Computed at response time from the enabled sessions, weekly off and temporarilyClosed
 	private Boolean isOpenNow;
 
 	// True when at least one menu item can be ordered right now; used to hide
 	// restaurants with an empty customer menu, not sent in responses
 	@JsonIgnore
 	private boolean hasAvailableMenuItems;
+
+	// Ordering ahead: when the customer reaches this restaurant on the route, the drive
+	// time in minutes, and the latest time to order so the food is served on arrival
+	private Date estimatedArrivalTime;
+
+	private Long travelMinutes;
+
+	private Boolean isOpenAtArrival;
+
+	private Date orderBy;
+
+	// True when the customer can order now and be served on arrival; used to filter
+	// the customer list, not sent in responses
+	@JsonIgnore
+	private boolean servableOnArrival;
 
 	// Represents extra distance to be covered if the customer
 	// decides to stop a particualar restraunt

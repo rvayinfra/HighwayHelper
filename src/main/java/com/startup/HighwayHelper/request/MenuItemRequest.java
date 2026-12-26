@@ -50,6 +50,6 @@ public class MenuItemRequest {
 
     // Sessions in which the item is served (BREAKFAST, LUNCH, DINNER or ALL_DAY).
     // On create, missing means ALL_DAY; on update, missing keeps the current value.
-    private List<MealSession> sessionAvailability;
+    private List<String> sessionAvailability;
 
 }

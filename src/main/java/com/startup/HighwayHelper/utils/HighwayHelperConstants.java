@@ -165,31 +165,45 @@ public class HighwayHelperConstants {
 	public static String COUPONCODE_NOT_EXISTS_CODE = "37";
 	public static String COUPONCODE_NOT_EXISTS_MESSAGE = "coupon code not exists in the system";
 
-	// Operating hours
+	// Restaurant times (India time)
 	public static final String BUSINESS_ZONE_ID = "Asia/Kolkata";
 
 	// createOrder uses the customer's currentTime only within this many minutes of server time
 	public static final long CUSTOMER_TIME_TOLERANCE_MINUTES = 15;
 
-	public static String HH_OPERATING_HOURS_UPDATED_CODE = "38";
-	public static String HH_OPERATING_HOURS_UPDATED_MESSAGE = "Operating hours updated successfully.";
+	// Ordering ahead: customers order before they reach the restaurant. Items must still be
+	// served for this many minutes after they arrive (e.g. arrive by 22:45 for a 23:00 close)
+	public static final int ARRIVAL_SERVE_BUFFER_MINUTES = 15;
+
+	// Restaurants reached later than this are not offered for ordering yet
+	public static final int MAX_ARRIVAL_AHEAD_MINUTES = 120;
+
+	public static String HH_CLOSED_ON_ARRIVAL_CODE = "71";
+
+	public static String HH_ARRIVAL_TOO_FAR_CODE = "72";
 
 	public static String HH_TEMPORARY_CLOSE_UPDATED_CODE = "39";
 	public static String HH_TEMPORARY_CLOSE_UPDATED_MESSAGE = "Temporary close status updated successfully.";
 
-	public static String HH_INVALID_OPERATING_HOURS_CODE = "40";
-
 	public static String HH_RESTAURANT_CLOSED_CODE = "41";
 	public static String HH_RESTAURANT_CLOSED_MESSAGE = "Restaurant is currently closed and not accepting orders.";
 
-	// Meal sessions
+	// Menu sessions: the restaurant is open only while a turned-on session runs. These
+	// apply until the restaurant saves its own Menu Timings (Late Night starts off).
 	public static final List<SessionTiming> DEFAULT_SESSION_TIMINGS = List.of(
-			new SessionTiming(MealSession.BREAKFAST, "06:00", "11:00"),
-			new SessionTiming(MealSession.LUNCH, "11:30", "16:00"),
-			new SessionTiming(MealSession.DINNER, "18:30", "23:30"));
+			new SessionTiming(MealSession.BREAKFAST, "06:00", "11:00", true),
+			new SessionTiming(MealSession.LUNCH, "11:00", "16:00", true),
+			new SessionTiming(MealSession.EVENING_SNACKS, "16:00", "19:00", true),
+			new SessionTiming(MealSession.DINNER, "19:00", "00:00", true),
+			new SessionTiming(MealSession.LATE_NIGHT, "00:00", "04:00", false));
 
 	public static String HH_SESSION_TIMINGS_UPDATED_CODE = "42";
-	public static String HH_SESSION_TIMINGS_UPDATED_MESSAGE = "Session timings updated successfully.";
+	public static String HH_SESSION_TIMINGS_UPDATED_MESSAGE = "Menu timings updated successfully.";
+
+	public static String HH_SESSION_TIMINGS_RETRIEVED_CODE = "69";
+	public static String HH_SESSION_TIMINGS_RETRIEVED_MESSAGE = "Menu timings retrieved successfully.";
+
+	public static String HH_INVALID_ITEM_SESSION_CODE = "70";
 
 	public static String HH_INVALID_SESSION_TIMINGS_CODE = "43";
 

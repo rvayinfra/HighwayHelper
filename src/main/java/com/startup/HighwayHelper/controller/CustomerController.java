@@ -7,6 +7,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -229,7 +230,7 @@ public class CustomerController {
 
 	}
 
-	@Operation(summary = "The restraunts would be returned by taking origin and destination with boundary points should be considered as Edges of polygon. Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed. Optional currentTime (ISO-8601 with offset) is the time at which operating hours and menu availability are checked; the server time is used when it is missing.")
+	@Operation(summary = "The restraunts would be returned by taking origin and destination with boundary points should be considered as Edges of polygon. Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed. Each restaurant on the route is judged at the customer's arrival there (time used + drive time from origin, worked out by the server): it is returned only when it is open now, reached within 2 hours, open on arrival and serves at least one item then (each for 15 minutes after arrival). Responses carry estimatedArrivalTime, travelMinutes, isOpenAtArrival and orderBy (latest time to order), nearest first. Optional currentTime (ISO-8601 with offset) is the time used; the server time when it is missing.")
 	@PostMapping(path = "/getBusinessListWithinShape")
 	public BusinessListResponse getBusinessListWithInShape(@RequestBody GetBusinessListRequest request)
 			throws HHDomainException, ApiException, InterruptedException, IOException {
@@ -237,40 +238,33 @@ public class CustomerController {
 		try {
 			ZonedDateTime time = toBusinessTime(request.getCurrentTime());
 			//Edges of polygon should be given in clockwise direction and first and last points should be same so the polygon is closed.
-			List<BusinessDTO> businessDTOList = businessDomainService.findBusinessesWithinShape(request.getBoundaries(), time);
+			List<BusinessDBObject> inShape = businessDomainService.findBusinessObjectsWithinShape(request.getBoundaries());
 
-			List<Location> locList = new ArrayList<>();
-			boolean routeFilterApplied = false;
+			// Restaurants within 2 KM of the route, with the drive time to each from the origin
+			Map<Location, Long> travelSeconds = null;
 			try {
-				locList = gdmServices.getNearbyLocations(businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList(),request.getOrigin(), request.getDestination());
-				routeFilterApplied = true;
+				travelSeconds = gdmServices.getNearbyLocationsWithTimes(
+						inShape.stream().map(BusinessDomainService::locationOf).toList(), request.getOrigin(),
+						request.getDestination());
 			} catch (Exception e) {
 				log.error("Route filtering failed, returning businesses within the shape: " + e.getMessage());
 			}
-			System.out.println("locList: "+ locList);
-			// Commenting this untill we fix the issue noticed with the implementation of Google matrix api
-			//Filters out locations with the help of google maps with on the way calculator
 
-//			List<Distance> filteredLocations = gmServices.filterPointsOnTheWay(request.getOrigin(), request.getDestination(),
-//					businessDTOList.stream().map((business) -> business.getAddress().getLocation()).toList());
-//			System.out.println("filteredLocations : "+filteredLocations);
-			List<BusinessDTO> filteredBusinessList = new ArrayList<>();
-					
-			locList.stream().forEach( (location) -> {
-				System.out.println("location: "+location);
-				businessDTOList.stream().forEach(business  -> {
-					Location busnLoc=business.getAddress().getLocation();
-					System.out.println("busnLoc: "+busnLoc);
-					if(location.equals(busnLoc)) {
-						//Now the filtered locations are filtered with businesses
-						filteredBusinessList.add(business);
-					}
-				});
-			});
-			
-			// Use the route-filtered list; fall back to the full shape list only if route filtering failed
-			List<BusinessDTO> openBusinessList = filterOpenBusinesses(
-					routeFilterApplied ? filteredBusinessList : businessDTOList);
+			// Each restaurant is judged at the customer's arrival there (see transformForArrival).
+			// Without the route (Google failed) every restaurant in the shape is judged at the time used.
+			List<BusinessDTO> onTheWay = new ArrayList<>();
+			for (BusinessDBObject business : inShape) {
+				Location location = BusinessDomainService.locationOf(business);
+				if (travelSeconds != null && !travelSeconds.containsKey(location)) {
+					continue;
+				}
+				onTheWay.add(businessDomainService.transformForArrival(business, time,
+						travelSeconds == null ? null : travelSeconds.get(location)));
+			}
+			// Nearest first along the route
+			onTheWay.sort(java.util.Comparator.comparing(
+					(BusinessDTO d) -> d.getTravelMinutes() == null ? Long.MAX_VALUE : d.getTravelMinutes()));
+			List<BusinessDTO> openBusinessList = filterOpenBusinesses(onTheWay);
 
 			List<BusinessDTO> updatedfilteredBusinessList = includeBusinessOfRunningOrder(openBusinessList, jwtUtils.getUserDetailsFromContext().getUserId());
 			
@@ -284,11 +278,13 @@ public class CustomerController {
 
 	}
 
-	@Operation(summary = "Customer app menu: only the items that can be ordered at the time (restaurant open, item available, category enabled, inside the category's or item's availability hours), grouped by category. Optional currentTime (ISO-8601 with offset, '+' URL-encoded as %2B) is the time used; the server time is used when it is missing.")
+	@Operation(summary = "Customer app menu, grouped by category. With latitude and longitude (the customer's location) the server works out the drive time and lists only the items served when the customer arrives and for 15 minutes after, with estimatedArrivalTime, travelMinutes, isOpenAtArrival and orderBy; empty when the restaurant is closed now, closed on arrival, or more than 2 hours away. Without them, the items that can be ordered at the time. Optional currentTime (ISO-8601 with offset, '+' URL-encoded as %2B) is the time used; the server time when missing.")
 	@PreAuthorize("hasAnyAuthority('SCOPE_CUSTOMER','SCOPE_ADMIN','SCOPE_SUPERUSER')")
 	@GetMapping(path = "/getMenuList/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public MenuListResonse getCustomerMenuList(@PathVariable String businessId,
-			@RequestParam(name = "currentTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime currentTime)
+			@RequestParam(name = "currentTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime currentTime,
+			@RequestParam(name = "latitude", required = false) Double latitude,
+			@RequestParam(name = "longitude", required = false) Double longitude)
 			throws HHDomainException {
 
 		log.debug("Received a request to get customer menu for business: " + businessId);
@@ -299,7 +295,21 @@ public class CustomerController {
 			return new MenuListResonse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId, null,
 					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 		}
-		MenuItemList menu = businessDomainService.buildCustomerMenu(business, toBusinessTime(currentTime));
+		ZonedDateTime time = toBusinessTime(currentTime);
+		MenuItemList menu;
+		if (latitude != null && longitude != null) {
+			// Ordering ahead: list the items served when the customer gets there
+			long travel = 0;
+			try {
+				travel = gdmServices.travelSeconds(new Location(latitude, longitude),
+						BusinessDomainService.locationOf(business));
+			} catch (Exception e) {
+				log.error("Drive time to business " + businessId + " failed, using the time now: " + e.getMessage());
+			}
+			menu = businessDomainService.buildCustomerMenuForArrival(business, time, travel);
+		} else {
+			menu = businessDomainService.buildCustomerMenu(business, time);
+		}
 		return new MenuListResonse(HighwayHelperConstants.HH_MENU_RETRIEVED_SUCCESSFUL_CODE, businessId, menu,
 				HighwayHelperConstants.HH_MENU_RETRIEVED_SUCCESSFUL_MESSAGE);
 	}
@@ -566,8 +576,8 @@ public class CustomerController {
 		return businessList.stream()
 				.filter(b -> HighwayHelperConstants.APPROVED.equalsIgnoreCase(b.getApprovalStatus())
 						&& HighwayHelperConstants.APPROVED.equalsIgnoreCase(b.getSecondLevelApprovalStatus()))
-				.filter(b -> Boolean.TRUE.equals(b.getIsOpenNow()))
-				.filter(BusinessDTO::isHasAvailableMenuItems)
+				// Open now, open on arrival and at least one item served then (see transformForArrival)
+				.filter(BusinessDTO::isServableOnArrival)
 				.collect(Collectors.toCollection(ArrayList::new));
 	}
 

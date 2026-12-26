@@ -41,4 +41,8 @@ public class CreateOrderRequest {
 	// CUSTOMER_TIME_TOLERANCE_MINUTES of the server time; otherwise server time is used.
 	private OffsetDateTime currentTime;
 
+	// Optional: where the customer is now. The server works out the drive time to the
+	// restaurant and checks that it is open and serves the items when they arrive.
+	private com.startup.HighwayHelper.mongo.model.Location customerLocation;
+
 }

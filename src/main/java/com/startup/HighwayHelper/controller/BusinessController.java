@@ -33,7 +33,6 @@ import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.BusinessDBObject;
 import com.startup.HighwayHelper.mongo.model.CategorySetting;
 import com.startup.HighwayHelper.mongo.model.Document;
-import com.startup.HighwayHelper.mongo.model.MealSession;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.service.BusinessDomainService;
@@ -41,12 +40,12 @@ import com.startup.HighwayHelper.mongo.service.UserDomainService;
 import com.startup.HighwayHelper.request.CategorySettingRequest;
 import com.startup.HighwayHelper.request.MenuItemListReuest;
 import com.startup.HighwayHelper.request.MenuItemRequest;
-import com.startup.HighwayHelper.request.OperatingHoursRequest;
 import com.startup.HighwayHelper.request.SessionTimingsRequest;
 import com.startup.HighwayHelper.request.TemporaryCloseRequest;
 import com.startup.HighwayHelper.response.Category;
 import com.startup.HighwayHelper.response.MenuItemList;
 import com.startup.HighwayHelper.response.MenuItemUpdateResponse;
+import com.startup.HighwayHelper.response.MenuTimingsResponse;
 import com.startup.HighwayHelper.response.MenuListResonse;
 import com.startup.HighwayHelper.response.OnBoardBusinessResponse;
 import com.startup.HighwayHelper.response.UploadCertificateResponse;
@@ -109,6 +108,13 @@ public class BusinessController {
 							HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 				}
 
+				String sessionError = MenuSessionUtils.validateItemSessions(businessDBObjet,
+						MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability()), null);
+				if (sessionError != null) {
+					return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_ITEM_SESSION_CODE, businessId,
+							null, sessionError);
+				}
+
 				menuItem = businessDomainService.addMenuItem(menuItemRequest, businessDBObjet);
 
 				log.debug("MenuItem added successfully for business: " + businessId + " with name: "
@@ -161,7 +167,17 @@ public class BusinessController {
 				}
 				
 				if(!CollectionUtils.isEmpty(menuItemListRequest.getMenuList())) {
-					
+
+				// Check every item's sessions first, so a bad item adds nothing
+				for (MenuItemRequest menuItemRequest : menuItemListRequest.getMenuList()) {
+					String sessionError = MenuSessionUtils.validateItemSessions(businessDBObjet,
+							MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability()), null);
+					if (sessionError != null) {
+						return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_ITEM_SESSION_CODE,
+								businessId, null, menuItemRequest.getName() + ": " + sessionError);
+					}
+				}
+
 				for (MenuItemRequest menuItemRequest : menuItemListRequest.getMenuList()) {
 				try {
 					menuItem = businessDomainService.addMenuItem(menuItemRequest, businessDBObjet);
@@ -237,6 +253,13 @@ public class BusinessController {
 			} else {
 				Optional<MenuItem> dBmenuItem = menuItemList.stream()
 						.filter(i -> i.getId().equalsIgnoreCase(menuItemRequest.getId())).findFirst();
+				String sessionError = MenuSessionUtils.validateItemSessions(businessDBObjet,
+						MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability()),
+						dBmenuItem.get().getSessionAvailability());
+				if (sessionError != null) {
+					return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_ITEM_SESSION_CODE, businessId,
+							null, sessionError);
+				}
 				MenuItem updatedMenuItem = updateFromMenuItemRequest(dBmenuItem.get(), menuItemRequest);
 				menuItem = businessDomainService.updateMenuItem(updatedMenuItem, businessDBObjet);
 
@@ -394,7 +417,7 @@ public class BusinessController {
 				HighwayHelperConstants.HH_RATING_UPDATED_MESSAGE);
 	}
 
-	@Operation(summary = "Replaces the settings of one menu category: enabled=false hides all its items from customers; availableHours (daily HH:mm slots inside the operating hours) overrides the items' own session availability. Send availableHours empty or null to remove the override.")
+	@Operation(summary = "Replaces the settings of one menu category: enabled=false hides all its items from customers; availableHours (daily HH:mm slots inside the turned-on menu sessions) overrides the items' own session availability. Send availableHours empty or null to remove the override.")
 	@PutMapping(path = "/business/categorySettings/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public OnBoardBusinessResponse updateCategorySetting(@PathVariable String businessId,
 			@RequestBody @Valid CategorySettingRequest request) throws HHDomainException {
@@ -417,7 +440,7 @@ public class BusinessController {
 					HighwayHelperConstants.HH_INVALID_CATEGORY_MESSAGE + category);
 		}
 		String hoursError = MenuSessionUtils.validateCategoryHours(category, request.getAvailableHours(),
-				businessDBObjet.getOperatingHours());
+				MenuSessionUtils.effectiveTimings(businessDBObjet));
 		if (hoursError != null) {
 			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_CATEGORY_CODE, businessId,
 					hoursError);
@@ -507,111 +530,80 @@ public class BusinessController {
 	}
 
 	
-	@PutMapping(path = "/business/operatingHours/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public OnBoardBusinessResponse updateOperatingHours(@PathVariable String businessId,
-			@RequestBody @Valid OperatingHoursRequest request) throws HHDomainException {
+	@Operation(summary = "Menu Timings of a restaurant: its sessions (Breakfast, Lunch, Evening Snacks, Dinner, Late Night and any custom ones, each with enabled on/off) and weekly off days. Defaults are returned until the restaurant saves its own.")
+	@GetMapping(path = "/business/sessionTimings/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuTimingsResponse getSessionTimings(@PathVariable String businessId) throws HHDomainException {
 
-		log.debug("Received a request to update operating hours for business: " + businessId);
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
+		if (businessDBObjet == null) {
+			return new MenuTimingsResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+		}
+		if (!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
+			return new MenuTimingsResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
+					HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+		}
+		MenuTimingsResponse response = new MenuTimingsResponse(HighwayHelperConstants.HH_SESSION_TIMINGS_RETRIEVED_CODE,
+				businessId, HighwayHelperConstants.HH_SESSION_TIMINGS_RETRIEVED_MESSAGE);
+		response.setSessionTimings(MenuSessionUtils.effectiveTimings(businessDBObjet));
+		response.setWeeklyOff(MenuSessionUtils.weeklyOff(businessDBObjet));
+		return response;
+	}
+
+	@Operation(summary = "Saves Menu Timings. The restaurant is open only while a turned-on session runs. Fixed sessions not sent keep their current values; custom sessions not sent are deleted (refused while menu items use them). A new custom session needs name, open and close; its key is made from the name. Turned-on sessions must not overlap and at least one must be on. weeklyOff: null keeps the current days, [] means none. Category hours must stay within the turned-on sessions.")
+	@PutMapping(path = "/business/sessionTimings/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuTimingsResponse updateSessionTimings(@PathVariable String businessId,
+			@RequestBody @Valid SessionTimingsRequest request) throws HHDomainException {
+
+		log.debug("Received a request to update menu timings for business: " + businessId);
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
 
 		if (businessDBObjet == null) {
-			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
+			return new MenuTimingsResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
 					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
 		}
 		// Restaurant owner/manager can edit only their own business, admins can edit any
 		if (!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
-			return new OnBoardBusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
+			return new MenuTimingsResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
 					HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
 		}
-		String slotError = OperatingHoursUtils.validateSlots(request.getOperatingHours());
-		if (slotError == null) {
-			boolean newSessions = !CollectionUtils.isEmpty(request.getSessionTimings());
-			if (newSessions) {
-				// Sessions sent with the hours are validated and saved together with them
-				String sessionError = MenuSessionUtils.validateTimings(request.getSessionTimings());
-				if (sessionError == null) {
-					sessionError = MenuSessionUtils.validateTimingsWithinOperatingHours(request.getSessionTimings(),
-							request.getOperatingHours());
-				}
-				if (sessionError != null) {
-					return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_SESSION_TIMINGS_CODE,
-							businessId, sessionError);
-				}
-			} else {
-				// The sessions in use (own, or the defaults when none are set) must still fit the new hours
-				String sessionError = MenuSessionUtils.validateTimingsWithinOperatingHours(
-						MenuSessionUtils.effectiveTimings(businessDBObjet), request.getOperatingHours());
-				if (sessionError != null) {
-					if (CollectionUtils.isEmpty(businessDBObjet.getSessionTimings())) {
-						sessionError = "Default s" + sessionError.substring(1);
-					}
-					slotError = sessionError
-							+ ". Send sessionTimings that fit the new hours along with operatingHours.";
-				}
-			}
+		MenuSessionUtils.TimingsCheck check = MenuSessionUtils.checkTimings(request.getSessionTimings(),
+				MenuSessionUtils.effectiveTimings(businessDBObjet));
+		String sessionError = check.error();
+		if (sessionError == null) {
+			sessionError = MenuSessionUtils.validateWeeklyOff(request.getWeeklyOff());
 		}
-		if (slotError == null && businessDBObjet.getCategorySettings() != null) {
-			// Category override hours must still fit the new hours too
+		if (sessionError == null) {
+			sessionError = MenuSessionUtils.validateRemovedSessions(check.timings(), businessDBObjet.getMenuItems());
+		}
+		if (sessionError == null && businessDBObjet.getCategorySettings() != null) {
+			// Category override hours must still fit the turned-on sessions
 			for (CategorySetting setting : businessDBObjet.getCategorySettings()) {
 				String categoryError = setting == null ? null
 						: MenuSessionUtils.validateCategoryHours(setting.getName(), setting.getAvailableHours(),
-								request.getOperatingHours());
+								check.timings());
 				if (categoryError != null) {
-					slotError = categoryError + ". Update that category's hours first.";
+					sessionError = categoryError + ". Update that category's hours first.";
 					break;
 				}
 			}
 		}
-		if (slotError != null) {
-			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_OPERATING_HOURS_CODE, businessId,
-					slotError);
-		}
-
-		if (!CollectionUtils.isEmpty(request.getSessionTimings())) {
-			businessDomainService.updateOperatingHoursAndSessions(businessDBObjet, request.getOperatingHours(),
-					request.getSessionTimings(), authentication.getName());
-		} else {
-			businessDomainService.updateOperatingHours(businessDBObjet, request.getOperatingHours(),
-					authentication.getName());
-		}
-		log.debug("Operating hours updated for business: " + businessId);
-		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_OPERATING_HOURS_UPDATED_CODE, businessId,
-				HighwayHelperConstants.HH_OPERATING_HOURS_UPDATED_MESSAGE);
-	}
-
-	@PutMapping(path = "/business/sessionTimings/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public OnBoardBusinessResponse updateSessionTimings(@PathVariable String businessId,
-			@RequestBody @Valid SessionTimingsRequest request) throws HHDomainException {
-
-		log.debug("Received a request to update session timings for business: " + businessId);
-		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-		BusinessDBObject businessDBObjet = businessDomainService.findBusinessbyId(businessId);
-
-		if (businessDBObjet == null) {
-			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId,
-					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
-		}
-		// Restaurant owner/manager can edit only their own business, admins can edit any
-		if (!isUserOwnerOfBusiness(authentication, businessDBObjet)) {
-			return new OnBoardBusinessResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId,
-					HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
-		}
-		String sessionError = MenuSessionUtils.validateTimings(request.getSessionTimings());
-		if (sessionError == null) {
-			sessionError = MenuSessionUtils.validateTimingsWithinOperatingHours(request.getSessionTimings(),
-					businessDBObjet.getOperatingHours());
-		}
 		if (sessionError != null) {
-			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_SESSION_TIMINGS_CODE, businessId,
+			return new MenuTimingsResponse(HighwayHelperConstants.HH_INVALID_SESSION_TIMINGS_CODE, businessId,
 					sessionError);
 		}
 
-		businessDomainService.updateSessionTimings(businessDBObjet, request.getSessionTimings(),
+		businessDomainService.updateSessionTimings(businessDBObjet, check.timings(), request.getWeeklyOff(),
 				authentication.getName());
-		log.debug("Session timings updated for business: " + businessId);
-		return new OnBoardBusinessResponse(HighwayHelperConstants.HH_SESSION_TIMINGS_UPDATED_CODE, businessId,
-				HighwayHelperConstants.HH_SESSION_TIMINGS_UPDATED_MESSAGE);
+		log.debug("Menu timings updated for business: " + businessId);
+		MenuTimingsResponse response = new MenuTimingsResponse(HighwayHelperConstants.HH_SESSION_TIMINGS_UPDATED_CODE,
+				businessId, HighwayHelperConstants.HH_SESSION_TIMINGS_UPDATED_MESSAGE);
+		response.setSessionTimings(check.timings());
+		response.setWeeklyOff(request.getWeeklyOff() != null ? request.getWeeklyOff()
+				: MenuSessionUtils.weeklyOff(businessDBObjet));
+		return response;
 	}
 
 	@PutMapping(path = "/business/temporarilyClosed/{businessId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -659,7 +651,7 @@ public class BusinessController {
 		menuItem.setHalfPlatePrice(menuItemRequest.getHalfPlatePrice());
 		menuItem.setHalfPlateQuantity(menuItemRequest.getHalfPlateQuantity());
 		// Missing sessions on update keep the current value
-		List<MealSession> sessions = MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability());
+		List<String> sessions = MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability());
 		if (sessions != null) {
 			menuItem.setSessionAvailability(sessions);
 		}

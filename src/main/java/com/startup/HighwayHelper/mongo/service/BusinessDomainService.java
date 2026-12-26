@@ -28,7 +28,6 @@ import com.startup.HighwayHelper.mongo.model.Location;
 import com.startup.HighwayHelper.mongo.model.MealSession;
 import com.startup.HighwayHelper.mongo.model.MenuItem;
 import com.startup.HighwayHelper.mongo.model.SessionTiming;
-import com.startup.HighwayHelper.mongo.model.TimeSlot;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 import com.startup.HighwayHelper.mongo.template.BusinessTemplate;
 import com.startup.HighwayHelper.request.MenuItemRequest;
@@ -136,6 +135,52 @@ public class BusinessDomainService {
 	 * Businesses inside the polygon, with isOpenNow, temporarilyClosed and menu
 	 * availability worked out at the given time (the customer's time, or now).
 	 */
+	/** Businesses inside the polygon, as stored (see transformForArrival). */
+	public List<BusinessDBObject> findBusinessObjectsWithinShape(List<Location> edges) throws HHDomainException {
+		List<BusinessDBObject> list = new ArrayList<>();
+		businessTemplate.findBusinessesWithinShape(edges).forEach(list::add);
+		return list;
+	}
+
+	/** The restaurant's location (the stored point is longitude, latitude). */
+	public static Location locationOf(BusinessDBObject business) {
+		List<Double> position = business.getAddress().getPoint().getCoordinates().getValues();
+		return new Location(position.get(1), position.get(0));
+	}
+
+	/**
+	 * A restaurant for the customer list, judged for ordering ahead. isOpenNow is worked
+	 * out now (someone must be there to accept the order); everything else at the
+	 * customer's arrival (now + travelSeconds; now when unknown). It can be ordered from
+	 * when it is open now, reached within MAX_ARRIVAL_AHEAD_MINUTES, open on arrival and
+	 * serves at least one item then, each for ARRIVAL_SERVE_BUFFER_MINUTES after.
+	 */
+	public BusinessDTO transformForArrival(BusinessDBObject business, ZonedDateTime now, Long travelSeconds) {
+		BusinessDTO dto = transformToBusinessDTO(business, now);
+		long seconds = travelSeconds == null ? 0 : Math.max(0, travelSeconds);
+		ZonedDateTime arrival = now.plusSeconds(seconds);
+		int buffer = HighwayHelperConstants.ARRIVAL_SERVE_BUFFER_MINUTES;
+		boolean openOnArrival = MenuSessionUtils.isOpenOnArrival(business, arrival, buffer);
+		if (travelSeconds != null) {
+			dto.setEstimatedArrivalTime(Date.from(arrival.toInstant()));
+			dto.setTravelMinutes((seconds + 59) / 60);
+		}
+		dto.setIsOpenAtArrival(openOnArrival);
+		dto.setOrderBy(orderBy(business, arrival, seconds));
+		dto.setServableOnArrival(Boolean.TRUE.equals(dto.getIsOpenNow())
+				&& seconds <= HighwayHelperConstants.MAX_ARRIVAL_AHEAD_MINUTES * 60L
+				&& MenuSessionUtils.canServeOnArrival(business, arrival, buffer));
+		return dto;
+	}
+
+	/** Latest time to order so the customer arrives at least the buffer before closing; null if closed on arrival. */
+	public static Date orderBy(BusinessDBObject business, ZonedDateTime arrival, long travelSeconds) {
+		ZonedDateTime closes = MenuSessionUtils.openUntil(business, arrival);
+		return closes == null ? null
+				: Date.from(closes.minusMinutes(HighwayHelperConstants.ARRIVAL_SERVE_BUFFER_MINUTES)
+						.minusSeconds(travelSeconds).truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toInstant());
+	}
+
 	public List<BusinessDTO> findBusinessesWithinShape(List<Location> edges, ZonedDateTime time)
 			throws HHDomainException {
 
@@ -204,10 +249,13 @@ public class BusinessDomainService {
 		businessObj.setRegion(onBoardBusinessReq.getAddress().getState());
 		businessObj.setPhoneNo(onBoardBusinessReq.getPhoneNo());
 		businessObj.setOwnerInfo(onBoardBusinessReq.getOwnerInfo());
-		businessObj.setOperatingHours(onBoardBusinessReq.getOperatingHours());
 		businessObj.setTemporarilyClosed(Boolean.FALSE);
+		// The controller has already checked and completed the sessions (all fixed ones included)
 		if (!CollectionUtils.isEmpty(onBoardBusinessReq.getSessionTimings())) {
 			businessObj.setSessionTimings(onBoardBusinessReq.getSessionTimings());
+		}
+		if (!CollectionUtils.isEmpty(onBoardBusinessReq.getWeeklyOff())) {
+			businessObj.setWeeklyOff(onBoardBusinessReq.getWeeklyOff());
 		}
 		businessObj.setCreatedDate(new Date());
 		UserInfo createdbyUser = new UserInfo();
@@ -261,13 +309,13 @@ public class BusinessDomainService {
 		businessDTO.setImages(businessDBObject.getImages());
 		businessDTO.setRating(businessDBObject.getRating());
 		businessDTO.setSecondLevelApprovalStatus(businessDBObject.getSecondLevelApprovalStatus());
-		businessDTO.setOperatingHours(businessDBObject.getOperatingHours());
 		boolean temporarilyClosed = OperatingHoursUtils.isTemporarilyClosedAt(businessDBObject.getTemporarilyClosed(),
 				businessDBObject.getReopenAt(), time);
 		businessDTO.setTemporarilyClosed(temporarilyClosed);
 		businessDTO.setReopenAt(temporarilyClosed ? businessDBObject.getReopenAt() : null);
 		businessDTO.setIsOpenNow(OperatingHoursUtils.isOpenAt(businessDBObject, time));
 		businessDTO.setSessionTimings(MenuSessionUtils.effectiveTimings(businessDBObject));
+		businessDTO.setWeeklyOff(MenuSessionUtils.weeklyOff(businessDBObject));
 		businessDTO.setHasAvailableMenuItems(hasAvailableMenuItems(businessDBObject, time));
 		return businessDTO;
 
@@ -304,12 +352,41 @@ public class BusinessDomainService {
 		return menu;
 	}
 
+	/**
+	 * Customer menu for ordering ahead: the header (isOpenNow, activeSessions,
+	 * nextSession) is worked out now; the items listed are the ones served when the
+	 * customer arrives (now + travelSeconds) and for the buffer after. Empty when the
+	 * restaurant is closed now, closed on arrival, or reached later than the limit.
+	 */
+	public MenuItemList buildCustomerMenuForArrival(BusinessDBObject business, ZonedDateTime now, long travelSeconds) {
+		MenuItemList menu = menuHeader(business, now);
+		ZonedDateTime arrival = now.plusSeconds(Math.max(0, travelSeconds));
+		int buffer = HighwayHelperConstants.ARRIVAL_SERVE_BUFFER_MINUTES;
+		boolean openOnArrival = MenuSessionUtils.isOpenOnArrival(business, arrival, buffer);
+		menu.setEstimatedArrivalTime(Date.from(arrival.toInstant()));
+		menu.setTravelMinutes((Math.max(0, travelSeconds) + 59) / 60);
+		menu.setIsOpenAtArrival(openOnArrival);
+		menu.setSessionsAtArrival(MenuSessionUtils.activeSessions(business, arrival));
+		menu.setOrderBy(orderBy(business, arrival, travelSeconds));
+		boolean canOrder = menu.getIsOpenNow() && openOnArrival
+				&& travelSeconds <= HighwayHelperConstants.MAX_ARRIVAL_AHEAD_MINUTES * 60L;
+		List<MenuItem> items = !canOrder || CollectionUtils.isEmpty(business.getMenuItems()) ? List.of()
+				: business.getMenuItems().stream()
+						.filter(item -> MenuSessionUtils.isItemServableOnArrival(business, item, arrival, buffer))
+						.toList();
+		menu.setCategories(groupByCategory(business, items, false));
+		return menu;
+	}
+
 	private MenuItemList menuHeader(BusinessDBObject business, ZonedDateTime time) {
 		MenuItemList menu = new MenuItemList();
 		menu.setIsOpenNow(OperatingHoursUtils.isOpenAt(business, time));
 		menu.setActiveSessions(MenuSessionUtils.activeSessions(business, time));
 		menu.setNextSession(MenuSessionUtils.nextSession(business, time));
+		ZonedDateTime nextStart = MenuSessionUtils.nextSessionStart(business, time);
+		menu.setNextSessionStartsAt(nextStart == null ? null : Date.from(nextStart.toInstant()));
 		menu.setSessionTimings(MenuSessionUtils.effectiveTimings(business));
+		menu.setWeeklyOff(MenuSessionUtils.weeklyOff(business));
 		return menu;
 	}
 
@@ -418,8 +495,8 @@ public class BusinessDomainService {
 		menuItem.setHalfPlatePrice(menuItemRequest.getHalfPlatePrice());
 		menuItem.setHalfPlateQuantity(menuItemRequest.getHalfPlateQuantity());
 		// Missing sessions on create means the item is served all day
-		List<MealSession> sessions = MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability());
-		menuItem.setSessionAvailability(sessions != null ? sessions : new ArrayList<>(List.of(MealSession.ALL_DAY)));
+		List<String> sessions = MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability());
+		menuItem.setSessionAvailability(sessions != null ? sessions : new ArrayList<>(List.of(MealSession.ALL_DAY.name())));
 		return menuItem;
 	}
 
@@ -552,28 +629,14 @@ public class BusinessDomainService {
 		return merged;
 	}
 
-	public void updateOperatingHours(BusinessDBObject businessDBObj, List<TimeSlot> operatingHours, String userName)
-			throws HHDomainException {
-		Map<String, Object> updateMap = new HashMap<>();
-		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OPERATINGHOURS, operatingHours);
-		addModifiedInfo(updateMap, userName);
-		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
-	}
-
-	/** Saves hours and sessions in one update, so they never disagree in the database. */
-	public void updateOperatingHoursAndSessions(BusinessDBObject businessDBObj, List<TimeSlot> operatingHours,
-			List<SessionTiming> sessionTimings, String userName) throws HHDomainException {
-		Map<String, Object> updateMap = new HashMap<>();
-		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.OPERATINGHOURS, operatingHours);
-		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SESSIONTIMINGS, sessionTimings);
-		addModifiedInfo(updateMap, userName);
-		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
-	}
-
+	/** Saves Menu Timings; weeklyOff null keeps the current days. */
 	public void updateSessionTimings(BusinessDBObject businessDBObj, List<SessionTiming> sessionTimings,
-			String userName) throws HHDomainException {
+			List<java.time.DayOfWeek> weeklyOff, String userName) throws HHDomainException {
 		Map<String, Object> updateMap = new HashMap<>();
 		updateMap.put(BusinessDBObject.BusinessDBObjectPaths.SESSIONTIMINGS, sessionTimings);
+		if (weeklyOff != null) {
+			updateMap.put(BusinessDBObject.BusinessDBObjectPaths.WEEKLYOFF, weeklyOff);
+		}
 		addModifiedInfo(updateMap, userName);
 		businessTemplate.updateBusinessFieldsbyId(businessDBObj.getId(), updateMap);
 	}

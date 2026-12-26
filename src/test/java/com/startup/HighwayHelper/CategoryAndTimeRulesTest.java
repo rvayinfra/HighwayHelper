@@ -37,16 +37,17 @@ class CategoryAndTimeRulesTest {
 
 	private final BusinessDomainService service = new BusinessDomainService();
 
-	/** A restaurant open 08:00-23:00 with lunch 12:00-15:00 and dinner 19:00-22:30. */
+	/** A restaurant open 08:00-23:00 through its sessions: lunch 12:00-15:00 and dinner 19:00-23:00. */
 	private static BusinessDBObject restaurant() {
 		BusinessDBObject b = new BusinessDBObject();
 		b.setId("b1");
 		Address address = new Address();
 		address.setPoint(new Point(new Position(Arrays.asList(78.0, 17.0))));
 		b.setAddress(address);
-		b.setOperatingHours(List.of(new TimeSlot("08:00", "23:00")));
-		b.setSessionTimings(List.of(new SessionTiming(MealSession.LUNCH, "12:00", "15:00"),
-				new SessionTiming(MealSession.DINNER, "19:00", "22:30")));
+		b.setSessionTimings(List.of(new SessionTiming(MealSession.BREAKFAST, "08:00", "12:00", true),
+				new SessionTiming(MealSession.LUNCH, "12:00", "15:00", true),
+				new SessionTiming(MealSession.EVENING_SNACKS, "15:00", "19:00", true),
+				new SessionTiming(MealSession.DINNER, "19:00", "23:00", true)));
 		b.setMenuItems(new ArrayList<>(List.of(
 				item("b1_1", "Biryani", MealSession.LUNCH),
 				item("b1_2", "Biryani", MealSession.DINNER),
@@ -60,7 +61,7 @@ class CategoryAndTimeRulesTest {
 		item.setName(id);
 		item.setCategory(category);
 		item.setIsAvailable(true);
-		item.setSessionAvailability(List.of(session));
+		item.setSessionAvailability(List.of(session.name()));
 		return item;
 	}
 
@@ -150,10 +151,10 @@ class CategoryAndTimeRulesTest {
 
 	@Test
 	void categoryHoursValidation() {
-		List<TimeSlot> hours = List.of(new TimeSlot("08:00", "23:00"));
+		List<SessionTiming> hours = restaurant().getSessionTimings();
 		assertNull(MenuSessionUtils.validateCategoryHours("Biryani", List.of(new TimeSlot("12:00", "15:00")), hours));
 		assertNull(MenuSessionUtils.validateCategoryHours("Biryani", null, hours));
-		// Outside operating hours
+		// Outside the sessions (open 08:00-23:00)
 		assertNotNull(MenuSessionUtils.validateCategoryHours("Biryani", List.of(new TimeSlot("22:00", "23:30")), hours));
 		// Overlapping slots
 		assertNotNull(MenuSessionUtils.validateCategoryHours("Biryani",

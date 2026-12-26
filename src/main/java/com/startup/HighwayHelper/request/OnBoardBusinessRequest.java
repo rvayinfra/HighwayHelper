@@ -5,7 +5,6 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonRootName;
 import com.startup.HighwayHelper.mongo.model.Address;
 import com.startup.HighwayHelper.mongo.model.SessionTiming;
-import com.startup.HighwayHelper.mongo.model.TimeSlot;
 import com.startup.HighwayHelper.mongo.model.UserInfo;
 
 import jakarta.validation.Valid;
@@ -36,10 +35,11 @@ public class OnBoardBusinessRequest {
 	@Valid
 	private UserInfo ownerInfo;
 
-	// Required at onboarding (checked in the controller, as this request is also used by updateBusiness)
-	private List<@Valid TimeSlot> operatingHours;
-
-	// Optional at onboarding; default session timings apply when not given
+	// Optional at onboarding; the default sessions apply when not given. The restaurant
+	// is open only while a turned-on session runs (there are no separate operating hours).
 	private List<@Valid SessionTiming> sessionTimings;
+
+	// Optional: days closed all day, e.g. ["MONDAY"]
+	private List<java.time.DayOfWeek> weeklyOff;
 
 }

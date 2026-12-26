@@ -41,19 +41,11 @@ public final class OperatingHoursUtils {
 	}
 
 	/**
-	 * Closed if temporarily closed (until reopenAt, if set). Otherwise open when the
-	 * time falls in any slot. A business without slots is treated as open.
+	 * Open = not temporarily closed (until reopenAt, if set) and an enabled menu session
+	 * is running on a day that is not a weekly off day. See MenuSessionUtils.
 	 */
 	public static boolean isOpenAt(BusinessDBObject business, ZonedDateTime now) {
-		if (isTemporarilyClosedAt(business.getTemporarilyClosed(), business.getReopenAt(), now)) {
-			return false;
-		}
-		List<TimeSlot> slots = business.getOperatingHours();
-		if (CollectionUtils.isEmpty(slots)) {
-			return true;
-		}
-		int minute = minuteOfDay(now);
-		return slots.stream().anyMatch(slot -> isWithin(slot.getOpen(), slot.getClose(), minute));
+		return MenuSessionUtils.isOpenAt(business, now);
 	}
 
 	/** Minute of the day (0-1439) in the business time zone. */
@@ -81,12 +73,12 @@ public final class OperatingHoursUtils {
 	}
 
 	/**
-	 * Returns an error message if the slots are invalid, otherwise null. Format
+	 * Returns an error message if the slots (category override hours) are invalid, otherwise null. Format
 	 * (HH:mm) is checked by bean validation on TimeSlot.
 	 */
 	public static String validateSlots(List<TimeSlot> slots) {
 		if (CollectionUtils.isEmpty(slots)) {
-			return "At least one operating hours slot is required";
+			return "At least one time slot is required";
 		}
 		for (TimeSlot slot : slots) {
 			if (slot == null || slot.getOpen() == null || slot.getClose() == null) {
@@ -99,7 +91,7 @@ public final class OperatingHoursUtils {
 		for (int i = 0; i < slots.size(); i++) {
 			for (int j = i + 1; j < slots.size(); j++) {
 				if (overlaps(slots.get(i), slots.get(j))) {
-					return "Operating hours slots should not overlap: " + describe(slots.get(i)) + " and "
+					return "Time slots should not overlap: " + describe(slots.get(i)) + " and "
 							+ describe(slots.get(j));
 				}
 			}

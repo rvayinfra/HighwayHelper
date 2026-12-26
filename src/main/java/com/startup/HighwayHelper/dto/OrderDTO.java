@@ -55,5 +55,8 @@ public class OrderDTO {
 	private double eta;
 	
 	private Date etaUpdatedTime;
+
+	// When the customer is expected at the restaurant (worked out by the server at createOrder)
+	private Date expectedArrivalTime;
 	
 }

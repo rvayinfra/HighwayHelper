@@ -220,6 +220,7 @@ public class OrderDomainService {
 		orderDTO.setVerificationCode(orderDBObject.getVerificationCode());
 		orderDTO.setEta(orderDBObject.getEta());
 		orderDTO.setEtaUpdatedTime(orderDBObject.getEtaUpdatedTime());
+		orderDTO.setExpectedArrivalTime(orderDBObject.getExpectedArrivalTime());
 		return orderDTO;
 	}
 
@@ -250,6 +251,7 @@ public class OrderDomainService {
 		orderDBJ.setVerifiedDateTime(orderDTO.getVerifiedDateTime());
 		orderDBJ.setEta(orderDTO.getEta());
 		orderDBJ.setEtaUpdatedTime(orderDTO.getEtaUpdatedTime());
+		orderDBJ.setExpectedArrivalTime(orderDTO.getExpectedArrivalTime());
 		return orderDBJ;
 	}
 

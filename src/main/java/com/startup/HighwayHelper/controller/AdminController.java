@@ -71,7 +71,6 @@ import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
 import com.startup.HighwayHelper.utils.MenuSessionUtils;
-import com.startup.HighwayHelper.utils.OperatingHoursUtils;
 import com.startup.HighwayHelper.utils.Roles;
 import com.startup.HighwayHelper.utils.ServiceHelperUtils;
 
@@ -121,23 +120,15 @@ public class AdminController {
 
 		log.debug("Received a valid request for Business onboard with name: " + onBoardBusinessRequest.getName());
 		BusinessDBObject businessDBObjet = null;
-		String slotError = OperatingHoursUtils.validateSlots(onBoardBusinessRequest.getOperatingHours());
-		if (slotError != null) {
-			return new OnBoardBusinessResponse(HighwayHelperConstants.HH_INVALID_OPERATING_HOURS_CODE, null, slotError);
-		}
-		// Session timings are optional at onboarding; when not given the defaults apply,
-		// and those must fit the operating hours too
-		boolean customSessions = !CollectionUtils.isEmpty(onBoardBusinessRequest.getSessionTimings());
-		String sessionError = customSessions ? MenuSessionUtils.validateTimings(onBoardBusinessRequest.getSessionTimings())
-				: null;
-		if (sessionError == null) {
-			sessionError = MenuSessionUtils.validateTimingsWithinOperatingHours(
-					customSessions ? onBoardBusinessRequest.getSessionTimings()
-							: HighwayHelperConstants.DEFAULT_SESSION_TIMINGS,
-					onBoardBusinessRequest.getOperatingHours());
-			if (sessionError != null && !customSessions) {
-				sessionError = "Default s" + sessionError.substring(1)
-						+ ". Send sessionTimings that fit the operating hours.";
+		// Sessions are optional at onboarding: the defaults apply, and any sent are merged
+		// into them (fixed sessions not sent keep their default times)
+		String sessionError = MenuSessionUtils.validateWeeklyOff(onBoardBusinessRequest.getWeeklyOff());
+		if (sessionError == null && !CollectionUtils.isEmpty(onBoardBusinessRequest.getSessionTimings())) {
+			MenuSessionUtils.TimingsCheck check = MenuSessionUtils.checkTimings(
+					onBoardBusinessRequest.getSessionTimings(), HighwayHelperConstants.DEFAULT_SESSION_TIMINGS);
+			sessionError = check.error();
+			if (sessionError == null) {
+				onBoardBusinessRequest.setSessionTimings(check.timings());
 			}
 		}
 		if (sessionError != null) {
@@ -924,6 +915,8 @@ public class AdminController {
 		respObject.put("FILES_REQUIRED_BY_BUSINESS", MasterDataConstants.getFilesRequiredByBusiness());
 		respObject.put("ApprovalItemMap", MasterDataConstants.getApprovalitemmap());
 		respObject.put("SecondLevelCheckItemMap", MasterDataConstants.getSecondLevelItemMap());
+		// Default Menu Timings, used until a restaurant saves its own sessions
+		respObject.put("DEFAULT_SESSION_TIMINGS", MasterDataConstants.getDefaultSessionTimings());
 		List<String> regionList = getRegions();
 		respObject.put("regions", regionList);
 		respObject.put("SCOPES", scopesList);

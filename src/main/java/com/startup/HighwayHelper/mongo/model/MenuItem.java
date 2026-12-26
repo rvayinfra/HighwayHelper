@@ -20,7 +20,7 @@ public class MenuItem {
 	private double halfPlatePrice;
     private double price;
     private Boolean isAvailable;  // to make unavailable when item completed or not available
-    private List<MealSession> sessionAvailability;  // sessions in which the item is served, ALL_DAY for always
+    private List<String> sessionAvailability;  // session keys in which the item is served, ALL_DAY ("24 Hours") for always
     private List<Document> Images;
 
 

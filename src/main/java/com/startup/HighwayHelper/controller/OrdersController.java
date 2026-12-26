@@ -91,6 +91,9 @@ public class OrdersController {
 	OrderDomainService orderDomainService;
 
 	@Autowired
+	com.startup.HighwayHelper.maps.GDMService gdmService;
+
+	@Autowired
 	BusinessDomainService businessDomainService;
 
 	@Autowired
@@ -159,11 +162,43 @@ public class OrdersController {
 				}
 			}
 
-			if (businessDBObject != null && !areItemsInSession(createOrderRequest, businessDBObject, orderTime)) {
+			// Ordering ahead: with the customer's location, the server works out when they reach
+			// the restaurant; the restaurant must be open then and serve the items for 15 minutes after.
+			// Without it (older apps) the order is judged at the order time, as before.
+			Long travelSeconds = null;
+			if (createOrderRequest.getCustomerLocation() != null) {
+				try {
+					travelSeconds = gdmService.travelSeconds(createOrderRequest.getCustomerLocation(),
+							BusinessDomainService.locationOf(businessDBObject));
+				} catch (Exception e) {
+					log.error("Drive time for order by customer " + createOrderRequest.getCustomerId()
+							+ " failed, checking at the order time: " + e.getMessage());
+				}
+			}
+			long travel = travelSeconds == null ? 0 : Math.max(0, travelSeconds);
+			ZonedDateTime arrivalTime = orderTime.plusSeconds(travel);
+			int buffer = HighwayHelperConstants.ARRIVAL_SERVE_BUFFER_MINUTES;
+			if (travel > HighwayHelperConstants.MAX_ARRIVAL_AHEAD_MINUTES * 60L) {
+				response = new CreateOrderResponse();
+				response.setCode(HighwayHelperConstants.HH_ARRIVAL_TOO_FAR_CODE);
+				response.setMessage("You are about " + (travel + 59) / 60 + " minutes away. Orders can be placed up to "
+						+ HighwayHelperConstants.MAX_ARRIVAL_AHEAD_MINUTES + " minutes before you reach the restaurant.");
+				return response;
+			}
+			if (!MenuSessionUtils.isOpenOnArrival(businessDBObject, arrivalTime, buffer)) {
+				response = new CreateOrderResponse();
+				response.setCode(HighwayHelperConstants.HH_CLOSED_ON_ARRIVAL_CODE);
+				response.setMessage("The restaurant will be closed when you arrive at about " + hhmm(arrivalTime)
+						+ ". Orders must reach the restaurant at least " + buffer + " minutes before it closes.");
+				return response;
+			}
+
+			if (businessDBObject != null && !areItemsInSession(createOrderRequest, businessDBObject, arrivalTime)) {
 
 				response = new CreateOrderResponse();
 				response.setCode(HighwayHelperConstants.HH_MENU_ITEM_NOT_AVAILABLE_CODE);
-				response.setMessage(HighwayHelperConstants.HH_MENU_ITEM_NOT_AVAILABLE_MESSAGE);
+				response.setMessage(travelSeconds == null ? HighwayHelperConstants.HH_MENU_ITEM_NOT_AVAILABLE_MESSAGE
+						: "One or more items are not served when you arrive at about " + hhmm(arrivalTime) + ".");
 				return response;
 			}
 
@@ -194,6 +229,11 @@ public class OrdersController {
 			orderDto.setPaymentStatus(OrderDBObject.PaymentStatus.PENDING.toString());
 			orderDto.setCreatedDateTime(Date.from(Instant.now()));
 			orderDto.setVerificationCode(getRandomNumber());
+			if (travelSeconds != null) {
+				orderDto.setExpectedArrivalTime(Date.from(arrivalTime.toInstant()));
+				orderDto.setEta((travel + 59) / 60);
+				orderDto.setEtaUpdatedTime(new Date());
+			}
 
 			// Order id would be populated here
 			orderDto = orderDomainService.save(orderDto);
@@ -208,6 +248,10 @@ public class OrdersController {
 			// Populate the id in the response and push back
 			response = tranformToCreateOrderResponse(orderDto);
 			response.setAmountInPaise(payablePaise.longValueExact());
+			if (travelSeconds != null) {
+				response.setExpectedArrivalTime(orderDto.getExpectedArrivalTime());
+				response.setTravelMinutes((travel + 59) / 60);
+			}
 			response.setCode(HighwayHelperConstants.HH_ORDER_CREATED_SUCCESSFULLY_CODE);
 			response.setMessage(HighwayHelperConstants.HH_ORDER_CREATED_SUCCESSFULLY_MESSASGE);
 
@@ -924,6 +968,12 @@ public class OrdersController {
 	 * the customer menu (item available, category enabled, inside the category's or
 	 * item's hours). Unknown item ids are left to validateOrderRequest.
 	 */
+	private static String hhmm(ZonedDateTime time) {
+		return time.withZoneSameInstant(OperatingHoursUtils.BUSINESS_ZONE)
+				.format(java.time.format.DateTimeFormatter.ofPattern("hh:mm a"));
+	}
+
+	/** Every ordered item is served at the arrival and for the buffer after it. */
 	private boolean areItemsInSession(CreateOrderRequest createOrderRequest, BusinessDBObject businessObject,
 			ZonedDateTime now) {
 
@@ -933,7 +983,8 @@ public class OrdersController {
 		for (OrderItem orderItem : createOrderRequest.getItems()) {
 			for (MenuItem menuItem : businessObject.getMenuItems()) {
 				if (menuItem.getId() != null && menuItem.getId().equals(orderItem.getId())
-						&& !MenuSessionUtils.isItemAvailableAt(businessObject, menuItem, now)) {
+						&& !MenuSessionUtils.isItemServableOnArrival(businessObject, menuItem, now,
+								HighwayHelperConstants.ARRIVAL_SERVE_BUFFER_MINUTES)) {
 					return false;
 				}
 			}

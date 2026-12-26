@@ -58,10 +58,7 @@ public class BusinessDBObject {
 	
 	private List<Document> images;
 
-	// Daily operating slots (same every day), see TimeSlot
-	private List<TimeSlot> operatingHours;
-
-	// Manual override to close the business irrespective of operating hours
+	// Manual override to close the business irrespective of its menu sessions
 	private Boolean temporarilyClosed;
 
 	// Star rating 0-5 shown to customers (Restaurants Visited); set by admin for now
@@ -70,8 +67,12 @@ public class BusinessDBObject {
 	// When set, the temporary close ends automatically at this time
 	private Date reopenAt;
 
-	// Timings of BREAKFAST/LUNCH/DINNER sessions; defaults apply when not set
+	// Menu sessions (fixed and custom). The restaurant is open only while an enabled
+	// session runs; defaults apply when not set. Replaces the old operatingHours.
 	private List<SessionTiming> sessionTimings;
+
+	// Days the restaurant is closed all day, e.g. [MONDAY]
+	private List<java.time.DayOfWeek> weeklyOff;
 
 	// Per category enable/disable and availability hours override, see CategorySetting
 	private List<CategorySetting> categorySettings;
@@ -109,7 +110,7 @@ public class BusinessDBObject {
 		public static final String APPROVALDATA = "approvalData";
 		public static final String BUSINESSUSERS = "businessUsers";
 		public static final String IMAGES="images";
-		public static final String OPERATINGHOURS = "operatingHours";
+		public static final String WEEKLYOFF = "weeklyOff";
 		public static final String TEMPORARILYCLOSED = "temporarilyClosed";
 		public static final String RATING = "rating";
 		public static final String REOPENAT = "reopenAt";

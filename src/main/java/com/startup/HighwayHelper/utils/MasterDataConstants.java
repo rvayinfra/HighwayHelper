@@ -47,6 +47,23 @@ public class MasterDataConstants {
 		return SecondLevelItemMap;
 	}
 
+	/**
+	 * The default menu sessions (Menu Timings screen before the restaurant saves its own),
+	 * as plain maps so the JSON has exactly these fields.
+	 */
+	public static List<Map<String, Object>> getDefaultSessionTimings() {
+		return HighwayHelperConstants.DEFAULT_SESSION_TIMINGS.stream().map(t -> {
+			Map<String, Object> m = new java.util.LinkedHashMap<>();
+			m.put("session", t.getSession());
+			m.put("name", t.getName());
+			m.put("open", t.getOpen());
+			m.put("close", t.getClose());
+			m.put("enabled", t.isOn());
+			m.put("custom", Boolean.FALSE);
+			return m;
+		}).toList();
+	}
+
 	
     
     

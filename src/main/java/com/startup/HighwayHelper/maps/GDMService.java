@@ -36,10 +36,44 @@ public class GDMService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /** A driving route: its points and Google's total duration in seconds. */
+    public record RouteInfo(List<LatLng> points, long durationSeconds) {
+    }
+
     /**
      * Get route points using Google Routes API (New)
      */
     public List<LatLng> getRoutePoints(
+            Location origin,
+            Location destination) throws Exception {
+        return computeRoute(origin, destination).points();
+    }
+
+    /** Driving time in seconds from one place to another (one Routes API call). */
+    public long travelSeconds(Location from, Location to) throws Exception {
+        return computeRoute(from, to).durationSeconds();
+    }
+
+    /**
+     * Places within 2 KM of the route, each with the seconds needed to reach it from the
+     * origin (no extra Google calls: the route's duration is shared out by distance).
+     */
+    public Map<Location, Long> getNearbyLocationsWithTimes(
+            List<Location> locations,
+            Location origin,
+            Location destination) throws Exception {
+        RouteInfo route = computeRoute(origin, destination);
+        Map<Location, Long> result = new java.util.LinkedHashMap<>();
+        for (Location location : locations) {
+            Long seconds = RouteTimeUtils.secondsToReach(route.points(), route.durationSeconds(), location);
+            if (seconds != null) {
+                result.put(location, seconds);
+            }
+        }
+        return result;
+    }
+
+    private RouteInfo computeRoute(
             Location origin,
             Location destination) throws Exception {
 
@@ -105,30 +139,20 @@ public class GDMService {
         JsonNode routes = root.path("routes");
 
         if (!routes.isArray() || routes.isEmpty()) {
-            return routePoints;
+            return new RouteInfo(routePoints, 0);
         }
 
         JsonNode route = routes.get(0);
-
-        System.out.println("Distance: "
-                + route.path("distanceMeters").asInt()
-                + " meters");
-
-        System.out.println("Duration: "
-                + route.path("duration").asText());
 
         String encodedPolyline =
                 route.path("polyline")
                      .path("encodedPolyline")
                      .asText();
 
-        System.out.println("Overview Polyline: "
-                + encodedPolyline);
-
         // Decode route polyline
         routePoints.addAll(decodePolyline(encodedPolyline));
 
-        return routePoints;
+        return new RouteInfo(routePoints, RouteTimeUtils.parseDurationSeconds(route.path("duration").asText()));
     }
 
     /**

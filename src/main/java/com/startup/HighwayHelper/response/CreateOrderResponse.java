@@ -45,4 +45,10 @@ public class CreateOrderResponse {
 
 	private int verificationCode;
 
+	// When the customer is expected at the restaurant (order time + drive time)
+	private java.util.Date expectedArrivalTime;
+
+	// Drive time used, in minutes (also saved as the order's eta)
+	private Long travelMinutes;
+
 }
