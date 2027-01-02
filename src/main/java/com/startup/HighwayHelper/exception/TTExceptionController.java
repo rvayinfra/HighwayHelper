@@ -34,7 +34,22 @@ public class TTExceptionController {
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	@ResponseBody
 	public UserSignUpResponse argumentsInvalidException(MethodArgumentNotValidException ex) {
-		return new UserSignUpResponse(HighwayHelperConstants.HH_DETAILS_VALIDATIONS_CODE , ex.getBindingResult().getAllErrors().get(0).getDefaultMessage());
+		var error = ex.getBindingResult().getAllErrors().get(0);
+		String message = error.getDefaultMessage();
+		// An item inside a list (e.g. menuList[1].description): name the item, "Veg Biryani: The description is required"
+		if (error instanceof org.springframework.validation.FieldError fieldError && fieldError.getField().contains("]")) {
+			try {
+				String item = fieldError.getField().substring(0, fieldError.getField().lastIndexOf(']') + 1);
+				Object name = new org.springframework.beans.BeanWrapperImpl(ex.getBindingResult().getTarget())
+						.getPropertyValue(item + ".name");
+				if (name != null && !name.toString().isBlank()) {
+					message = name + ": " + message;
+				}
+			} catch (Exception e) {
+				// No name to add: keep the plain message
+			}
+		}
+		return new UserSignUpResponse(HighwayHelperConstants.HH_DETAILS_VALIDATIONS_CODE, message);
 	}
 	
 	

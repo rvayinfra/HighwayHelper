@@ -11,7 +11,9 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,6 +49,10 @@ import com.startup.HighwayHelper.mongo.service.OrderDomainService;
 import com.startup.HighwayHelper.payment.RazorPayService;
 import com.startup.HighwayHelper.request.CreateOrderRequest;
 import com.startup.HighwayHelper.request.ETARequest;
+import jakarta.validation.Valid;
+import com.startup.HighwayHelper.response.CartCheckResponse;
+import com.startup.HighwayHelper.request.ValidateCartRequest;
+import com.startup.HighwayHelper.payment.OrderPaymentService;
 import com.startup.HighwayHelper.request.OrderSummaryRequest;
 import com.startup.HighwayHelper.response.CreateOrderResponse;
 import com.startup.HighwayHelper.response.OrderResponse;
@@ -92,6 +98,13 @@ public class OrdersController {
 
 	@Autowired
 	com.startup.HighwayHelper.maps.GDMService gdmService;
+
+	@Autowired
+	com.startup.HighwayHelper.payment.OrderPaymentService orderPaymentService;
+
+	// Payment success needs Razorpay's signature; set razorpay.verifySignature=false only while the app is updated
+	@org.springframework.beans.factory.annotation.Value("${razorpay.verifySignature:true}")
+	boolean verifyPaymentSignature;
 
 	@Autowired
 	BusinessDomainService businessDomainService;
@@ -277,7 +290,9 @@ public class OrdersController {
 	@Operation(summary = "Should be called to update the payment status at the server side with payment id created from createOrder API")
 	@PostMapping(path = "/updatePaymentStatus/{paymentId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Response updatePaymentStatus(@PathVariable String paymentId,
-			@RequestParam(name = "isPaymentSuccessfull") Boolean isPaymentSuccessfull) {
+			@RequestParam(name = "isPaymentSuccessfull") Boolean isPaymentSuccessfull,
+			@RequestParam(name = "razorpayPaymentId", required = false) String razorpayPaymentId,
+			@RequestParam(name = "razorpaySignature", required = false) String razorpaySignature) {
 
 		log.debug("Received a valid request to update payment status for the paymentID : " + paymentId);
 		try {
@@ -294,14 +309,27 @@ public class OrdersController {
 			} else {
 
 				if (isPaymentSuccessfull) {
-					// Marking the order as successfull
-					orderDTO.setPaymentStatus(OrderDBObject.PaymentStatus.SUCCCESSFULL.toString());
+					// Success only with the values Razorpay checkout returns, checked against Razorpay:
+					// the paymentId in the path is the Razorpay order id
+					if (verifyPaymentSignature
+							&& !razorPayService.isPaymentGenuine(paymentId, razorpayPaymentId, razorpaySignature)) {
+						log.warn("Payment of order " + orderDTO.getOrderId() + " could not be verified with Razorpay");
+						return new Response(HighwayHelperConstants.HH_PAYMENT_NOT_VERIFIED_CODE,
+								"Payment could not be verified with Razorpay. Send razorpayPaymentId and razorpaySignature from the checkout response.");
+					}
+					// The order may no longer be servable (item gone, restaurant closed): then it is
+					// rejected and refunded here, and the restaurant never gets it
+					String refundReason = orderPaymentService.onPaymentConfirmed(orderDTO, razorpayPaymentId);
+					if (refundReason != null) {
+						return new Response(HighwayHelperConstants.HH_PAID_ORDER_REFUNDED_CODE,
+								"Payment received, but the order could not be placed: " + refundReason
+										+ OrderPaymentService.refundNote(orderDTO));
+					}
 				} else {
 					// Marking the order as Failed
 					orderDTO.setPaymentStatus(OrderDBObject.PaymentStatus.FAILED.toString());
+					orderDTO = orderDomainService.save(orderDTO);
 				}
-				// Saving it to database
-				orderDTO = orderDomainService.save(orderDTO);
 				
 				
 				if(orderDTO.getPaymentStatus().equals(OrderDBObject.PaymentStatus.SUCCCESSFULL.toString())) {
@@ -391,7 +419,7 @@ public class OrdersController {
 			
 			if (order != null) {
 				OrdersListResponse response = new OrdersListResponse();
-				response.setOrdersList(Arrays.asList(order));
+				response.setOrdersList(withRestaurantInfo(Arrays.asList(order)));
 				return response;
 
 			} else {
@@ -567,13 +595,11 @@ public class OrdersController {
 					// Only a created order can be rejected
 					&& orderDto.getOrderStatus().equalsIgnoreCase(OrderDBObject.OrderStatus.CREATED.toString())) {
 
-				orderDto.setOrderStatus(OrderDBObject.OrderStatus.REJECTED.toString());
-				orderDto.setRejectedDateTime(Date.from(Instant.now()));
-				orderDto.setRejectedReason(rejectionReason);
+				// A paid order is refunded at once (full amount, GST included)
+				orderDto = orderPaymentService.rejectAndRefund(orderDto, OrderPaymentService.REJECTED_BY_RESTAURANT,
+						rejectionReason);
 
-				orderDomainService.save(orderDto);
-
-				return new Response("200", "Order Rejected Successfully");
+				return new Response("200", "Order Rejected Successfully." + OrderPaymentService.refundNote(orderDto));
 
 			} else {
 
@@ -582,7 +608,6 @@ public class OrdersController {
 			}
 
 			// ??User has to be intimated regarding the rejectance of the order
-			// ??Refund has to be intitiated in case of successfull payment.
 
 		} catch (HHDomainException e) {
 
@@ -800,7 +825,95 @@ public class OrdersController {
 	}
 	
 
-	@Operation(summary = "Returns orders in the system for the requested restraunt which are in created status")
+	@Operation(summary = "Checks the customer's cart against the menu as it is now, at the customer's arrival when customerLocation is sent. Call it when the cart opens, when the app returns to the foreground and on Place Order. Code 74 = can order; otherwise 41 (closed now), 71 (closed on arrival), 72 (too far) or 44 with issues: each item that is unavailable, not served on arrival, no longer a half plate, or whose price changed (with currentPrice).")
+	@PreAuthorize("hasAnyAuthority('SCOPE_CUSTOMER','SCOPE_ADMIN','SCOPE_SUPERUSER')")
+	@PostMapping(path = "/validateCart", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public CartCheckResponse validateCart(@RequestBody @Valid ValidateCartRequest request) throws HHDomainException {
+		BusinessDBObject business = businessDomainService.findBusinessbyId(request.getBusinessId());
+		ZonedDateTime now = OperatingHoursUtils.trustedCustomerTime(request.getCurrentTime(),
+				ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE),
+				HighwayHelperConstants.CUSTOMER_TIME_TOLERANCE_MINUTES);
+		Long travelSeconds = null;
+		if (business != null && request.getCustomerLocation() != null) {
+			try {
+				travelSeconds = gdmService.travelSeconds(request.getCustomerLocation(),
+						BusinessDomainService.locationOf(business));
+			} catch (Exception e) {
+				log.error("Drive time for cart check failed, checking at the time now: " + e.getMessage());
+			}
+		}
+		ZonedDateTime arrival = now.plusSeconds(travelSeconds == null ? 0 : Math.max(0, travelSeconds));
+		OrderPaymentService.OrderCheck check = orderPaymentService.checkOrderable(business, request.getItems(), now,
+				arrival, travelSeconds);
+		CartCheckResponse response = new CartCheckResponse();
+		response.setCanOrder(check.ok());
+		response.setCode(check.ok() ? HighwayHelperConstants.HH_CART_OK_CODE : check.code());
+		response.setMessage(check.ok() ? "All items can be ordered." : check.message());
+		response.setIssues(check.issues().isEmpty() ? null : check.issues());
+		if (travelSeconds != null) {
+			response.setExpectedArrivalTime(Date.from(arrival.toInstant()));
+			response.setTravelMinutes((Math.max(0, travelSeconds) + 59) / 60);
+		}
+		return response;
+	}
+
+	@Operation(summary = "Call just before opening Razorpay checkout. Checks the order again (restaurant open, items available and served on arrival, prices unchanged) and that it is within 15 minutes of createOrder. Code 75 = go ahead with payment. Otherwise the order is closed (rejected by SYSTEM, nothing was paid) and the response has 76 (expired), 41, 71 or 44 with issues; the app should update the cart and create a new order.")
+	@PreAuthorize("hasAuthority('SCOPE_CUSTOMER')")
+	@PostMapping(path = "/confirmOrder/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public CartCheckResponse confirmOrder(@PathVariable String orderId) throws HHDomainException {
+		OrderDTO order = orderDomainService.findbyId(orderId);
+		String customerId = jwtUtils.getUserDetailsFromContext().getUserId();
+		if (order == null || customerId == null || !customerId.equals(order.getCustomerId())) {
+			return new CartCheckResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, "Order not found.", false,
+					orderId, null, null, null);
+		}
+		if (!OrderDBObject.PaymentStatus.PENDING.toString().equalsIgnoreCase(order.getPaymentStatus())
+				|| !OrderDBObject.OrderStatus.CREATED.toString().equalsIgnoreCase(order.getOrderStatus())) {
+			return new CartCheckResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+					"This order is already paid or closed.", false, orderId, null, null, null);
+		}
+		ZonedDateTime now = ZonedDateTime.now(OperatingHoursUtils.BUSINESS_ZONE);
+		if (order.getCreatedDateTime() != null && order.getCreatedDateTime().toInstant()
+				.plusSeconds(HighwayHelperConstants.PAYMENT_WINDOW_MINUTES * 60L).isBefore(now.toInstant())) {
+			orderPaymentService.rejectAndRefund(order, OrderPaymentService.REJECTED_BY_SYSTEM,
+					"Order expired before payment");
+			return new CartCheckResponse(HighwayHelperConstants.HH_ORDER_EXPIRED_CODE,
+					"This order expired. Orders must be paid within " + HighwayHelperConstants.PAYMENT_WINDOW_MINUTES
+							+ " minutes; please place it again.",
+					false, orderId, null, null, null);
+		}
+		OrderPaymentService.OrderCheck check = orderPaymentService.recheckOrder(order, now);
+		if (!check.ok()) {
+			orderPaymentService.rejectAndRefund(order, OrderPaymentService.REJECTED_BY_SYSTEM, check.message());
+			return new CartCheckResponse(check.code(), check.message(), false, orderId,
+					check.issues().isEmpty() ? null : check.issues(), null, null);
+		}
+		return new CartCheckResponse(HighwayHelperConstants.HH_ORDER_CONFIRMED_CODE,
+				"Order confirmed. Go ahead with payment.", true, orderId, null, order.getExpectedArrivalTime(), null);
+	}
+
+	@Operation(summary = "Admin: starts the refund of a rejected, paid order again when it FAILED (or never started). Code 78 with the new refund status.")
+	@PreAuthorize("hasAnyAuthority('SCOPE_ADMIN','SCOPE_SUPERUSER')")
+	@PostMapping(path = "/retryRefund/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public Response retryRefund(@PathVariable String orderId) throws HHDomainException {
+		OrderDTO order = orderDomainService.findbyId(orderId);
+		if (order == null || !OrderDBObject.OrderStatus.REJECTED.toString().equalsIgnoreCase(order.getOrderStatus())
+				|| !OrderDBObject.PaymentStatus.SUCCCESSFULL.toString().equalsIgnoreCase(order.getPaymentStatus())) {
+			return new Response(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, "Only a rejected, paid order can be refunded.");
+		}
+		if (order.getRefundStatus() != null
+				&& !OrderDBObject.RefundStatus.FAILED.toString().equals(order.getRefundStatus())) {
+			return new Response(HighwayHelperConstants.INVALID_DATA_ERROR_CODE,
+					"The refund is already " + order.getRefundStatus().toLowerCase() + ".");
+		}
+		orderPaymentService.initiateRefund(order);
+		orderDomainService.save(order);
+		return new Response(HighwayHelperConstants.HH_REFUND_RETRIED_CODE,
+				"Refund status: " + order.getRefundStatus() + "." + (order.getRefundFailureReason() != null
+						? " " + order.getRefundFailureReason() : ""));
+	}
+
+	@Operation(summary = "All orders of the customer, each with its restaurant (address, latitude, longitude, phone) and, for a rejected paid order, the refund fields.")
 	@GetMapping(path = "/getOrderHistory/{customerId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	@PreAuthorize("hasAnyAuthority('SCOPE_SUPERUSER','SCOPE_CUSTOMER')")
 	public OrdersListResponse getFoodOrderHistory(@PathVariable String customerId) throws HHInternalException {
@@ -820,6 +933,7 @@ public class OrdersController {
 				// view the code
 				if (orderListResponse.getOrdersList() != null) {
 					orderListResponse.getOrdersList().forEach(order -> order.setVerificationCode(0));
+					withRestaurantInfo(orderListResponse.getOrdersList());
 				}
 				
 				return orderListResponse;
@@ -836,6 +950,25 @@ public class OrdersController {
 			throw new HHInternalException(
 					e.getCode() != null ? e.getCode() : HighwayHelperConstants.INTERNAL_ERROR_CODE, e.getMessage());
 		}
+	}
+
+	/** Adds each order's restaurant address, location and phone (one lookup per restaurant). */
+	private List<OrderDTO> withRestaurantInfo(List<OrderDTO> orders) {
+		Map<String, com.startup.HighwayHelper.dto.RestaurantInfo> cache = new HashMap<>();
+		for (OrderDTO order : orders) {
+			if (order.getBusinessId() == null) {
+				continue;
+			}
+			order.setRestaurant(cache.computeIfAbsent(order.getBusinessId(), id -> {
+				try {
+					return com.startup.HighwayHelper.dto.RestaurantInfo.of(businessDomainService.findBusinessbyId(id));
+				} catch (Exception e) {
+					log.error("Restaurant " + id + " of an order could not be read: " + e.getMessage());
+					return null;
+				}
+			}));
+		}
+		return orders;
 	}
 
 	/***

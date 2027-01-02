@@ -178,6 +178,24 @@ public class HighwayHelperConstants {
 	// Restaurants reached later than this are not offered for ordering yet
 	public static final int MAX_ARRIVAL_AHEAD_MINUTES = 120;
 
+	public static String HH_MENU_ITEM_AVAILABILITY_UPDATED_CODE = "73";
+
+	// Cart and payment checks
+	public static String HH_CART_OK_CODE = "74";
+
+	public static String HH_ORDER_CONFIRMED_CODE = "75";
+
+	public static String HH_ORDER_EXPIRED_CODE = "76";
+
+	public static String HH_PAID_ORDER_REFUNDED_CODE = "77";
+
+	public static String HH_REFUND_RETRIED_CODE = "78";
+
+	public static String HH_PAYMENT_NOT_VERIFIED_CODE = "79";
+
+	// An unpaid order must be confirmed and paid within this many minutes of createOrder
+	public static final int PAYMENT_WINDOW_MINUTES = 15;
+
 	public static String HH_CLOSED_ON_ARRIVAL_CODE = "71";
 
 	public static String HH_ARRIVAL_TOO_FAR_CODE = "72";
@@ -286,4 +304,14 @@ public class HighwayHelperConstants {
 	public static int HH_ORDER_PAGE_SIZE_DEFAULT = 10;
 	public static int HH_ORDER_PAGE_SIZE_MAX = 50;
 
+
+	// Forgot and reset password of business users (code emailed to the user name)
+	public static String HH_PASSWORD_RESET_CODE_SENT_CODE = "80";
+	public static String HH_PASSWORD_RESET_CODE_SENT_MESSAGE = "If this email belongs to a HighwayHelper account, a 6 digit reset code has been sent to it. It is valid for 10 minutes.";
+	public static String HH_PASSWORD_RESET_SUCCESSFUL_CODE = "81";
+	public static String HH_PASSWORD_RESET_SUCCESSFUL_MESSAGE = "Password reset successfully. Please log in with the new password.";
+	public static String HH_PASSWORD_RESET_CODE_INVALID_CODE = "82";
+	public static String HH_PASSWORD_RESET_CODE_INVALID_MESSAGE = "The reset code is wrong or has expired. Please request a new code.";
+	public static String HH_PASSWORD_RESET_UNAVAILABLE_CODE = "83";
+	public static String HH_PASSWORD_RESET_UNAVAILABLE_MESSAGE = "Password reset by email is not available right now. Please try again later or contact support.";
 }

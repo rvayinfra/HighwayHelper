@@ -224,6 +224,12 @@ public class BusinessDomainService {
 		return businessTemplate.softDelete(businessId, deletedByUserName).getModifiedCount() > 0;
 	}
 
+	/** Only the item's isAvailable flag; false when the item or business was not found. */
+	public boolean updateMenuItemAvailability(String businessId, String menuItemId, boolean isAvailable)
+			throws HHDomainException {
+		return businessTemplate.updateMenuItemAvailability(businessId, menuItemId, isAvailable).getMatchedCount() > 0;
+	}
+
 	public UpdateResult updateBusinessFieldsbyId(String businessDBObjectId, Map<String, Object> updateMap)
 			throws HHDomainException {
 

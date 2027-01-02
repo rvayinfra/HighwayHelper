@@ -12,11 +12,15 @@ import com.startup.HighwayHelper.exception.HHDomainException;
 import com.startup.HighwayHelper.exception.UserSignUpException;
 import com.startup.HighwayHelper.mongo.model.UserDBObject;
 import com.startup.HighwayHelper.mongo.service.UserDomainService;
+import com.startup.HighwayHelper.request.ForgotPasswordRequest;
 import com.startup.HighwayHelper.request.PasswordChangeRequest;
+import com.startup.HighwayHelper.request.ResetPasswordRequest;
+import com.startup.HighwayHelper.security.PasswordResetService;
 import com.startup.HighwayHelper.response.Response;
 import com.startup.HighwayHelper.security.config.UserDetailsAuthenticationProvider;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
@@ -37,6 +41,9 @@ public class GenericController {
 	
 	@Autowired
 	private PasswordEncoder passwordEncoder;
+
+	@Autowired
+	PasswordResetService passwordResetService;
 
 	@GetMapping(path = "/isUserNameAvailable", produces = MediaType.APPLICATION_JSON_VALUE)
 	public Response isUserNameAvailable(@RequestParam(name = "userName") String userName) throws UserSignUpException, HHDomainException {
@@ -82,5 +89,19 @@ public class GenericController {
 
 
 
+
+	@Operation(summary = "Forgot password of a restaurant owner, manager, admin or super user: emails a 6 digit code, valid 10 minutes, to the user name. The answer is code 80 whether or not the account exists. Code 83 when email is not available")
+	@PostMapping(path = "/forgotPassword", produces = MediaType.APPLICATION_JSON_VALUE)
+	public Response forgotPassword(@RequestBody @Valid ForgotPasswordRequest request) {
+		log.debug("Received a forgot password request");
+		return passwordResetService.requestReset(request.getUsername());
+	}
+
+	@Operation(summary = "Sets a new password with the code from /forgotPassword. Code 81 on success; 82 when the code is wrong, expired or used 5 times wrongly (request a new one)")
+	@PostMapping(path = "/resetPassword", produces = MediaType.APPLICATION_JSON_VALUE)
+	public Response resetPassword(@RequestBody @Valid ResetPasswordRequest request) {
+		log.debug("Received a reset password request");
+		return passwordResetService.resetPassword(request.getUsername(), request.getCode().trim(), request.getNewPassword());
+	}
 
 }

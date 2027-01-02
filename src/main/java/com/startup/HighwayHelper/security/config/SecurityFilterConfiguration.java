@@ -34,7 +34,11 @@ public class SecurityFilterConfiguration {
 			"/customer/login","/ping",
 			"/pdf/*"
 			,"/swagger-ui*","/swagger-ui/**","/v3/api-docs/**","/swagger-resources/**","/swagger-resources",
-			"/isUserNameAvailable" , "/updatePassword" };
+			"/isUserNameAvailable" , "/updatePassword",
+			// Forgot password of business users: no token, the user cannot log in
+			"/forgotPassword", "/resetPassword",
+			// Razorpay server-to-server calls; each is checked with the webhook secret
+			"/payments/razorpayWebhook" };
 
 	private static final String[] AUTH_USER = { "/customer/getBusinessList" };
 

@@ -19,6 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -52,6 +53,7 @@ import com.startup.HighwayHelper.response.UploadCertificateResponse;
 import com.startup.HighwayHelper.s3bucket.AwsS3Utils;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
+import com.startup.HighwayHelper.utils.MenuItemRules;
 import com.startup.HighwayHelper.utils.MenuSessionUtils;
 import com.startup.HighwayHelper.utils.OperatingHoursUtils;
 import com.startup.HighwayHelper.utils.ServiceHelperUtils;
@@ -168,8 +170,13 @@ public class BusinessController {
 				
 				if(!CollectionUtils.isEmpty(menuItemListRequest.getMenuList())) {
 
-				// Check every item's sessions first, so a bad item adds nothing
+				// Check every item first, so a bad item adds nothing
 				for (MenuItemRequest menuItemRequest : menuItemListRequest.getMenuList()) {
+					String fieldError = MenuItemRules.requestError(menuItemRequest);
+					if (fieldError != null) {
+						return new MenuItemUpdateResponse(HighwayHelperConstants.HH_DETAILS_VALIDATIONS_CODE, businessId,
+								null, fieldError);
+					}
 					String sessionError = MenuSessionUtils.validateItemSessions(businessDBObjet,
 							MenuSessionUtils.normaliseAvailability(menuItemRequest.getSessionAvailability()), null);
 					if (sessionError != null) {
@@ -281,6 +288,30 @@ public class BusinessController {
 	}
 	
 	
+	@Operation(summary = "Marks one menu item available or unavailable. Changes only isAvailable (nothing else on the item), so it never overwrites a price or description saved at the same time. Code 73 on success, 19 for an unknown item.")
+	@PatchMapping(path = "/updateMenuItemAvailability/{businessId}/{menuItemId}", produces = MediaType.APPLICATION_JSON_VALUE)
+	public MenuItemUpdateResponse updateMenuItemAvailability(@PathVariable String businessId,
+			@PathVariable String menuItemId, @RequestParam("isAvailable") boolean isAvailable) throws HHDomainException {
+		var authentication = SecurityContextHolder.getContext().getAuthentication();
+		BusinessDBObject business = businessDomainService.findBusinessbyId(businessId);
+		if (business == null) {
+			return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_BUSINESS_ID_CODE, businessId, null,
+					HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE);
+		}
+		if (!isUserOwnerOfBusiness(authentication, business)) {
+			return new MenuItemUpdateResponse(HighwayHelperConstants.INVALID_DATA_ERROR_CODE, businessId, null,
+					HighwayHelperConstants.INVALID_DATA_ERROR_MESSAGE);
+		}
+		if (!businessDomainService.updateMenuItemAvailability(businessId, menuItemId, isAvailable)) {
+			return new MenuItemUpdateResponse(HighwayHelperConstants.HH_INVALID_MENUITEM_ID_CODE, businessId,
+					menuItemId, HighwayHelperConstants.HH_INVALID_MENUITEM_MESSAGE);
+		}
+		log.info("Menu item " + menuItemId + " of business " + businessId + " marked "
+				+ (isAvailable ? "available" : "unavailable") + " by " + authentication.getName());
+		return new MenuItemUpdateResponse(HighwayHelperConstants.HH_MENU_ITEM_AVAILABILITY_UPDATED_CODE, businessId,
+				menuItemId, isAvailable ? "Menu item is now available." : "Menu item is now unavailable.");
+	}
+
 	@DeleteMapping(path = "/deleteMenuItem/{businessId}", produces = MediaType.APPLICATION_JSON_VALUE)
 	public MenuItemUpdateResponse deleteMenuItem(@PathVariable String businessId,
 			@RequestParam("menuId") String menuId) throws UserSignUpException, HHDomainException {

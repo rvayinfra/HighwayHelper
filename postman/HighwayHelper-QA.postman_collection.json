@@ -1695,6 +1695,481 @@
           ]
         },
         {
+          "name": "QA2#7 Item without price refused with a clear message",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/addMenuItem/{{businessId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "addMenuItem",
+                "{{businessId}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MenuItemRequest\": {\n    \"name\": \"QA No Price\",\n    \"category\": \"Tiffins\",\n    \"menutype\": \"VEG\",\n    \"quantity\": \"1 plate\",\n    \"description\": \"QA-TEST item\",\n    \"isAvailable\": true,\n    \"sessionAvailability\": [\n      \"ALL_DAY\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = pm.response.json(); pm.test('HTTP 400, code 04, price is required', function () { pm.response.to.have.status(400); pm.expect(JSON.stringify(r)).to.include('The price is required'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#8 Item without quantity refused",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/addMenuItem/{{businessId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "addMenuItem",
+                "{{businessId}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MenuItemRequest\": {\n    \"name\": \"QA No Qty\",\n    \"category\": \"Tiffins\",\n    \"menutype\": \"VEG\",\n    \"price\": 50,\n    \"description\": \"QA-TEST item\",\n    \"isAvailable\": true,\n    \"sessionAvailability\": [\n      \"ALL_DAY\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "pm.test('HTTP 400, quantity is required', function () { pm.response.to.have.status(400); pm.expect(pm.response.text()).to.include('The quantity is required'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#8 Bulk add: item without description refused, nothing added",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/addMenuItemList/{{businessId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "addMenuItemList",
+                "{{businessId}}"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MenuItemListRequest\": {\n    \"menuList\": [\n      {\n        \"name\": \"QA Bulk OK\",\n        \"category\": \"Tiffins\",\n        \"menutype\": \"VEG\",\n        \"price\": 40,\n        \"quantity\": \"1 plate\",\n        \"description\": \"QA-TEST item\",\n        \"isAvailable\": true,\n        \"sessionAvailability\": [\n          \"ALL_DAY\"\n        ]\n      },\n      {\n        \"name\": \"QA No Desc\",\n        \"category\": \"Tiffins\",\n        \"menutype\": \"VEG\",\n        \"price\": 45,\n        \"quantity\": \"1 plate\",\n        \"isAvailable\": true,\n        \"sessionAvailability\": [\n          \"ALL_DAY\"\n        ]\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('HTTP 400, code 04 naming the item', function () { pm.response.to.have.status(400); pm.expect(r.code).to.eql('04'); pm.expect(r.message).to.eql('QA No Desc: The description is required'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#6 Availability API: Paneer unavailable",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/updateMenuItemAvailability/{{businessId}}/{{item_QAPaneerCurry}}?isAvailable=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "updateMenuItemAvailability",
+                "{{businessId}}",
+                "{{item_QAPaneerCurry}}"
+              ],
+              "query": [
+                {
+                  "key": "isAvailable",
+                  "value": "false"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 73', function () { pm.expect(r.code).to.eql('73'); pm.expect(r.message).to.eql('Menu item is now unavailable.'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#6 Only isAvailable changed",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/getMenuList/{{businessId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "getMenuList",
+                "{{businessId}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var findItem = function (m, n) { var x = null; (m.categories || []).forEach(function (c) { c.itemList.forEach(function (i) { if (i.name === n) x = i; }); }); return x; };",
+                  "var p = findItem(unwrap().menuItemList, 'QA Paneer Curry');",
+                  "pm.test('Paneer unavailable, price and description kept', function () { pm.expect(p.isAvailable).to.eql(false); pm.expect(p.price).to.eql(200); pm.expect(p.description).to.eql('QA-TEST updated'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#6 Availability API: Paneer available again",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/updateMenuItemAvailability/{{businessId}}/{{item_QAPaneerCurry}}?isAvailable=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "updateMenuItemAvailability",
+                "{{businessId}}",
+                "{{item_QAPaneerCurry}}"
+              ],
+              "query": [
+                {
+                  "key": "isAvailable",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 73, available', function () { pm.expect(r.code).to.eql('73'); pm.expect(r.message).to.eql('Menu item is now available.'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#6 Availability API: unknown item",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/updateMenuItemAvailability/{{businessId}}/nosuchitem?isAvailable=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "updateMenuItemAvailability",
+                "{{businessId}}",
+                "nosuchitem"
+              ],
+              "query": [
+                {
+                  "key": "isAvailable",
+                  "value": "false"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 19', function () { pm.expect(r.code).to.eql('19'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Menu still has 4 items",
           "request": {
             "method": "GET",
@@ -4567,7 +5042,214 @@
           ]
         },
         {
-          "name": "Pay the order (Razorpay test mode)",
+          "name": "QA2#3 validateCart: current cart can be ordered",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/validateCart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "validateCart"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ValidateCartRequest\": {\n    \"businessId\": \"{{businessId}}\",\n    \"items\": [\n      {\n        \"id\": \"{{item_QAVegBiryani}}\",\n        \"name\": \"QA Veg Biryani\",\n        \"quantity\": 1,\n        \"pricePerItem\": 180,\n        \"price\": 180\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 74, canOrder', function () { pm.expect(r.code).to.eql('74'); pm.expect(r.canOrder).to.eql(true); pm.expect(r.issues).to.eql(undefined); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#3 validateCart: changed price and disabled category reported",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/validateCart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "validateCart"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ValidateCartRequest\": {\n    \"businessId\": \"{{businessId}}\",\n    \"items\": [\n      {\n        \"id\": \"{{item_QAVegBiryani}}\",\n        \"name\": \"QA Veg Biryani\",\n        \"quantity\": 1,\n        \"pricePerItem\": 150,\n        \"price\": 150\n      },\n      {\n        \"id\": \"{{item_QAMasalaChai}}\",\n        \"name\": \"QA Masala Chai\",\n        \"quantity\": 1,\n        \"pricePerItem\": 20,\n        \"price\": 20\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 44, cannot order', function () { pm.expect(r.code).to.eql('44'); pm.expect(r.canOrder).to.eql(false); });",
+                  "pm.test('each item and why', function () { pm.expect(r.issues.map(function (i) { return i.reason; })).to.eql(['PRICE_CHANGED', 'NOT_SERVED_ON_ARRIVAL']); pm.expect(r.issues[0].currentPrice).to.eql(180); pm.expect(r.issues[0].menuItemId).to.eql(pm.environment.get('item_QAVegBiryani')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#4 confirmOrder before payment: go ahead",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/confirmOrder/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "confirmOrder",
+                "{{orderId}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 75, canOrder', function () { pm.expect(r.code).to.eql('75'); pm.expect(r.canOrder).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payment without Razorpay signature refused",
           "request": {
             "method": "POST",
             "auth": {
@@ -4625,12 +5307,157 @@
                   "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
                   "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
                   "",
-                  "var r = unwrap(); pm.test('code 200', function () { pm.expect(r.code).to.eql('200'); });"
+                  "var r = unwrap(); pm.test('code 79, not verified', function () { pm.expect(r.code).to.eql('79'); });"
                 ]
               }
             }
           ]
         },
+        {
+          "name": "Payment with a forged signature refused",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/updatePaymentStatus/{{paymentId}}?isPaymentSuccessfull=true&razorpayPaymentId=pay_FORGED123&razorpaySignature=abcdef0123456789",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "updatePaymentStatus",
+                "{{paymentId}}"
+              ],
+              "query": [
+                {
+                  "key": "isPaymentSuccessfull",
+                  "value": "true"
+                },
+                {
+                  "key": "razorpayPaymentId",
+                  "value": "pay_FORGED123"
+                },
+                {
+                  "key": "razorpaySignature",
+                  "value": "abcdef0123456789"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 79', function () { pm.expect(r.code).to.eql('79'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Razorpay webhook without signature refused",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/razorpayWebhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "razorpayWebhook"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "pm.test('refused (400 bad signature, or 503 when the webhook secret is not set)', function () { pm.expect([400, 503]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6b Paid order: reject and refund",
+      "description": "Run after: node qa.js pay {{orderId}} (Postman cannot sign a Razorpay payment). The fake payment id makes Razorpay refuse the refund, so refundStatus is FAILED and the admin retry is exercised.",
+      "item": [
         {
           "name": "QA#4/#8 Current orders: the paid order, rupees",
           "request": {
@@ -4685,7 +5512,9 @@
                   "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
                   "",
                   "var r = unwrap(); pm.test('one order', function () { pm.expect(r.ordersList).to.have.length(1); });",
-                  "pm.test('finalPrice 170.1 rupees', function () { pm.expect(r.ordersList[0].finalPrice).to.eql(170.1); });"
+                  "pm.test('finalPrice 170.1 rupees', function () { pm.expect(r.ordersList[0].finalPrice).to.eql(170.1); });",
+                  "var rs = r.ordersList[0].restaurant;",
+                  "pm.test('QA2#2 restaurant address, location and phone', function () { pm.expect(rs.name).to.eql('QA-TEST Highway Dhaba'); pm.expect(rs.latitude).to.eql(17.1405); pm.expect(rs.longitude).to.eql(79.6236); pm.expect(rs.line1).to.be.ok; });"
                 ]
               }
             }
@@ -4751,7 +5580,7 @@
           ]
         },
         {
-          "name": "Restaurant rejects the order",
+          "name": "QA2#1 Restaurant rejects the paid order: refund started",
           "request": {
             "method": "POST",
             "auth": {
@@ -4809,7 +5638,191 @@
                   "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
                   "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
                   "",
-                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                  "var r = unwrap(); pm.test('HTTP 200, refund in the message', function () { pm.response.to.have.status(200); pm.expect(r.message).to.include('Order Rejected Successfully.'); pm.expect(r.message).to.include('170.10'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#1 Order history: refund fields",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/getOrderHistory/{{customerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "getOrderHistory",
+                "{{customerId}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var o = unwrap().ordersList.filter(function (x) { return x.orderId === pm.environment.get('orderId'); })[0];",
+                  "pm.test('rejected by restaurant, still paid', function () { pm.expect(o.orderStatus).to.eql('REJECTED'); pm.expect(o.rejectedBy).to.eql('RESTAURANT'); pm.expect(o.paymentStatus).to.eql('SUCCCESSFULL'); });",
+                  "pm.test('refund of the full amount recorded', function () { pm.expect(o.refundAmount).to.eql(170.1); pm.expect(o.refundInitiatedAt).to.be.ok; });",
+                  "pm.test('fake payment id: Razorpay refused, FAILED with a reason', function () { pm.expect(o.refundStatus).to.eql('FAILED'); pm.expect(o.refundFailureReason).to.be.ok; });",
+                  "pm.test('restaurant details on history too', function () { pm.expect(o.restaurant.latitude).to.eql(17.1405); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#1 Customer cannot retry refunds",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/retryRefund/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "retryRefund",
+                "{{orderId}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "pm.test('HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#1 Admin retries the failed refund",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/retryRefund/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "retryRefund",
+                "{{orderId}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 78, status reported', function () { pm.expect(r.code).to.eql('78'); pm.expect(r.message).to.include('Refund status: FAILED'); });"
                 ]
               }
             }
@@ -5837,6 +6850,330 @@
           ]
         },
         {
+          "name": "QA2#4 Order Veg Biryani (to be left unpaid)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/createOrder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "createOrder"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"CreateOrderRequest\": {\n    \"customerId\": \"{{customerId}}\",\n    \"customerName\": \"QA-TEST Customer\",\n    \"businessId\": \"{{businessId}}\",\n    \"businessName\": \"QA-TEST Highway Dhaba\",\n    \"items\": [\n      {\n        \"id\": \"{{item_QAVegBiryani}}\",\n        \"name\": \"QA Veg Biryani\",\n        \"quantity\": 1,\n        \"pricePerItem\": 180,\n        \"price\": 180\n      }\n    ],\n    \"price\": 180,\n    \"finalPrice\": 180\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 28', function () { pm.expect(r.code).to.eql('28'); }); pm.environment.set('orderId3', r.orderId); pm.environment.set('paymentId3', r.paymentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#4 Restaurant makes Veg Biryani unavailable",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/updateMenuItemAvailability/{{businessId}}/{{item_QAVegBiryani}}?isAvailable=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "updateMenuItemAvailability",
+                "{{businessId}}",
+                "{{item_QAVegBiryani}}"
+              ],
+              "query": [
+                {
+                  "key": "isAvailable",
+                  "value": "false"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "pm.test('code 73', function () { pm.expect(unwrap().code).to.eql('73'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#4 confirmOrder refused: item unavailable, order closed",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/confirmOrder/{{orderId3}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "confirmOrder",
+                "{{orderId3}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('code 44, cannot pay', function () { pm.expect(r.code).to.eql('44'); pm.expect(r.canOrder).to.eql(false); });",
+                  "pm.test('the unavailable item', function () { pm.expect(r.issues[0].reason).to.eql('UNAVAILABLE'); pm.expect(r.issues[0].name).to.eql('QA Veg Biryani'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#4 confirmOrder again: order already closed",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/confirmOrder/{{orderId3}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "confirmOrder",
+                "{{orderId3}}"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "var r = unwrap(); pm.test('already closed', function () { pm.expect(r.canOrder).to.eql(false); pm.expect(r.message).to.eql('This order is already paid or closed.'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QA2#4 Veg Biryani available again",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/updateMenuItemAvailability/{{businessId}}/{{item_QAVegBiryani}}?isAvailable=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "updateMenuItemAvailability",
+                "{{businessId}}",
+                "{{item_QAVegBiryani}}"
+              ],
+              "query": [
+                {
+                  "key": "isAvailable",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Responses are wrapped in a root name ({\"MenuListResonse\": {...}}): unwrap it",
+                  "var unwrap = function () { var b = pm.response.json(); var k = Object.keys(b);",
+                  "  return (k.length === 1 && b[k[0]] && typeof b[k[0]] === 'object' && !Array.isArray(b[k[0]])) ? b[k[0]] : b; };",
+                  "// Today's date at hh:mm India time, ISO-8601 with offset",
+                  "var istAt = function (h, m) { var d = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);",
+                  "  return d + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00+05:30'; };",
+                  "// Minutes since midnight, India time, now",
+                  "var istMinuteNow = function () { var d = new Date(Date.now() + 330 * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };",
+                  "var hhmm = function (min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };",
+                  "// Item names in a menu response",
+                  "var menuItemNames = function (menu) { return (menu.categories || []).reduce(function (a, c) { return a.concat(c.itemList.map(function (i) { return i.name; })); }, []).sort(); };",
+                  "// Which test items a customer should see at minute m with the default sessions (no category settings)",
+                  "// Default sessions: Breakfast 06-11, Lunch 11-16, Evening Snacks 16-19, Dinner 19-00; closed 00-06",
+                  "var expectedAt = function (m) { if (m < 360) return []; var r = ['QA Masala Chai'];",
+                  "  if (m >= 360 && m < 660) r.push('QA Idli'); if (m >= 660 && m < 960) r.push('QA Veg Biryani'); if (m >= 1140) r.push('QA Paneer Curry');",
+                  "  return r.sort(); };",
+                  "var DEFAULTS = { BREAKFAST: ['06:00', '11:00'], LUNCH: ['11:00', '16:00'], EVENING_SNACKS: ['16:00', '19:00'], DINNER: ['19:00', '00:00'] };",
+                  "var sessionAt = function (m) { return m < 660 ? 'BREAKFAST' : m < 960 ? 'LUNCH' : m < 1140 ? 'EVENING_SNACKS' : 'DINNER'; };",
+                  "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
+                  "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
+                  "",
+                  "pm.test('code 73', function () { pm.expect(unwrap().code).to.eql('73'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Order Veg Biryani",
           "request": {
             "method": "POST",
@@ -5911,7 +7248,7 @@
           ]
         },
         {
-          "name": "Pay it",
+          "name": "confirmOrder before payment: go ahead",
           "request": {
             "method": "POST",
             "auth": {
@@ -5926,21 +7263,16 @@
             },
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/orders/updatePaymentStatus/{{paymentId2}}?isPaymentSuccessfull=true",
+              "raw": "{{baseUrl}}/orders/confirmOrder/{{orderId2}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "orders",
-                "updatePaymentStatus",
-                "{{paymentId2}}"
+                "confirmOrder",
+                "{{orderId2}}"
               ],
-              "query": [
-                {
-                  "key": "isPaymentSuccessfull",
-                  "value": "true"
-                }
-              ]
+              "query": []
             }
           },
           "event": [
@@ -5969,12 +7301,18 @@
                   "var istDayName = function () { return ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(Date.now() + 330 * 60000).getUTCDay()]; };",
                   "var inList = function (list) { return (list || []).some(function (b) { return b.id === pm.environment.get('businessId'); }); };",
                   "",
-                  "var r = unwrap(); pm.test('code 200', function () { pm.expect(r.code).to.eql('200'); });"
+                  "var r = unwrap(); pm.test('code 75', function () { pm.expect(r.code).to.eql('75'); });"
                 ]
               }
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "name": "8b My Orders after payment",
+      "description": "Run after: node qa.js pay {{orderId2}}.",
+      "item": [
         {
           "name": "My Orders: new order in Active",
           "request": {

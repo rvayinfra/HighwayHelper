@@ -21,6 +21,8 @@ public class MenuItemRequest {
 	@NotNull(message ="The name should not be null or empty")
 	private String name;
 	
+    @io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "The description is required")
     private String description;
     
     private String ingredients;
@@ -33,6 +35,8 @@ public class MenuItemRequest {
 	@NotNull(message ="The category should not be null or empty")
     private String category;
 
+	@io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED, example = "250 g")
+	@NotBlank(message = "The quantity is required")
 	private String quantity;
 	
 	private Boolean isHalfPlateEnabled;
@@ -43,8 +47,12 @@ public class MenuItemRequest {
 	
 	private double halfPlatePrice;
 	
-	@DecimalMax("5000.0") @DecimalMin("1.0") 
-    private double price;
+	// Required: a missing price used to become 0 and fail with a vague range message
+	@io.swagger.v3.oas.annotations.media.Schema(requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED, minimum = "1", maximum = "5000")
+	@NotNull(message = "The price is required")
+	@DecimalMax(value = "5000.0", message = "The price must be between 1 and 5000")
+	@DecimalMin(value = "1.0", message = "The price must be between 1 and 5000")
+    private Double price;
 
     private Boolean isAvailable;
 

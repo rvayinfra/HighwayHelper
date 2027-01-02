@@ -70,6 +70,8 @@ import com.startup.HighwayHelper.utils.BusinessTypes;
 import com.startup.HighwayHelper.utils.HighwayHelperConstants;
 import com.startup.HighwayHelper.utils.JWTUtils;
 import com.startup.HighwayHelper.utils.MasterDataConstants;
+import com.startup.HighwayHelper.utils.CertificateRules;
+import com.startup.HighwayHelper.utils.MenuItemRules;
 import com.startup.HighwayHelper.utils.MenuSessionUtils;
 import com.startup.HighwayHelper.utils.Roles;
 import com.startup.HighwayHelper.utils.ServiceHelperUtils;
@@ -527,7 +529,7 @@ public class AdminController {
 			} else {
 				return new OnBoardBusinessResponse(
 						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_CODE, businessId,
-						HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE);
+						secondLevelRefusalMessage(businessId));
 			}
 
 		} catch (HHDomainException e) {
@@ -1193,19 +1195,36 @@ public class AdminController {
 	        return "Restaurant cleanliness is not at required standard for Approval";
 	    }
 
-	    // Check certificates
-	    if (CollectionUtils.isEmpty(business.getCertificates())) {
-	        return "No certificates found for Approval";
-	    }
-
-	    if (business.getCertificates().size() < 2) {
-	        return "At least 2 certificates required for Approval";
+	    // Check certificates: a Food License plus at least one more
+	    String certificateProblem = CertificateRules.approvalProblem(business.getCertificates());
+	    if (certificateProblem != null) {
+	        return certificateProblem;
 	    }
 
 	    // All checks passed
 	    return null;
 	}
 
+
+	/** Why second level approval is refused: level 1 not approved, or the items that are incomplete. */
+	private String secondLevelRefusalMessage(String businessId) {
+		try {
+			BusinessDBObject business = businessDomainService.findBusinessbyId(businessId);
+			if (business == null) {
+				return HighwayHelperConstants.HH_INVALID_BUSINESS_MESSAGE;
+			}
+			if (!HighwayHelperConstants.APPROVED.equalsIgnoreCase(business.getApprovalStatus())) {
+				return "First level approval is not done for this restaurant.";
+			}
+			List<String> problems = MenuItemRules.approvalProblems(business.getMenuItems());
+			if (!problems.isEmpty()) {
+				return "Menu items are incomplete: " + String.join("; ", problems) + ".";
+			}
+		} catch (HHDomainException e) {
+			log.error("Could not read business " + businessId + ": " + e.getMessage());
+		}
+		return HighwayHelperConstants.HH_BUSINESS_INELIGBLE_FOR_SECONDLEVELAPPROVAL_MESSAGE;
+	}
 
 	private Boolean isBusinessEligibleForSecondLevelApproval(String businessId) {
 
@@ -1234,16 +1253,8 @@ public class AdminController {
 			isEligible = Boolean.FALSE;
 		} else {
 
-			for (MenuItem menu : business.getMenuItems()) {
-
-				if (menu.getMenutype() == null || menu.getPrice() == 0.0 || menu.getQuantity() == null
-						|| menu.getDescription() == null) {
-
-					isEligible = Boolean.FALSE;
-					break;
-
-				}
-			}
+			// Same fields as adding an item (MenuItemRules)
+			isEligible = MenuItemRules.approvalProblems(business.getMenuItems()).isEmpty();
 		}
 
 		return isEligible;

@@ -62,6 +62,26 @@ public class OrderDBObject {
 
 	// When the customer is expected at the restaurant (worked out by the server at createOrder)
 	private Date expectedArrivalTime;
+
+	// Razorpay payment id (pay_...) of the verified payment; paymentId holds the Razorpay order id
+	private String razorpayPaymentId;
+
+	// Who rejected the order: RESTAURANT, or SYSTEM when the order could not be served
+	private String rejectedBy;
+
+	// Refund of a paid order that was rejected (null when no refund applies)
+	private String refundStatus;
+
+	private Double refundAmount;
+
+	private Date refundInitiatedAt;
+
+	private Date refundCompletedAt;
+
+	// Razorpay refund id (rfnd_...)
+	private String refundReference;
+
+	private String refundFailureReason;
 	
 	public enum OrderStatus {
 	    CREATED, //Corresponds to created by the user/customer
@@ -72,6 +92,12 @@ public class OrderDBObject {
 	    COMPLETED //Corresponds to completion of order i.e food is served to the customer
 	}
 	
+	public enum RefundStatus {
+		INITIATED, // asked Razorpay to refund; money on its way
+		PROCESSED, // Razorpay refunded the money
+		FAILED // Razorpay could not refund; an admin retries with /orders/retryRefund
+	}
+
 	public enum PaymentStatus{
 		PENDING, // Corresponds to id generation and payment not yet started
 		SUCCCESSFULL, // Payment successfully completed
@@ -88,6 +114,7 @@ public class OrderDBObject {
 		public static final String GSTPRICE= "gstPrice";
 		public static final String FINALPRICE= "finalPrice";
 		public static final String PAYMENTSTATUS = "paymentStatus";
+		public static final String REFUNDREFERENCE = "refundReference";
 		
 	}
 

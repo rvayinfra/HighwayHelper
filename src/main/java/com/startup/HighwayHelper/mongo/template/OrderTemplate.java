@@ -107,6 +107,18 @@ public class OrderTemplate extends AbstractMongoTemplate {
 
 	}
 	
+	/** The newest order whose field equals the value, or null. */
+	public OrderDBObject findOneBy(String field, String value) throws HHDomainException {
+		try {
+			Query query = new Query(Criteria.where(field).is(value));
+			query.with(Sort.by(Sort.Order.desc(OrderDBObject.OrderDBObjectPaths.CREATEDDATETIME)));
+			return mongoOps().findOne(query, OrderDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	public OrderDBObject findbyPaymentId(String paymentId) throws HHDomainException {
 		OrderDBObject orderDBObj = null;
 		try {

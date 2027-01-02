@@ -84,6 +84,25 @@ public class BusinessTemplate extends AbstractMongoTemplate {
 		}
 	}
 
+	/**
+	 * Sets only the isAvailable flag of one menu item, in place, so a change made at the same
+	 * time by another user or session (price, description) is never overwritten.
+	 */
+	public UpdateResult updateMenuItemAvailability(String businessId, String menuItemId, boolean isAvailable)
+			throws HHDomainException {
+		try {
+			return mongoOps().updateFirst(
+					new Query(new Criteria().andOperator(Criteria.where("_id").is(businessId), notDeleted(),
+							Criteria.where(BusinessDBObject.BusinessDBObjectPaths.MENUITEMS + ".id").is(menuItemId))),
+					new Update().set(BusinessDBObject.BusinessDBObjectPaths.MENUITEMS + ".$.isAvailable", isAvailable)
+							.set(BusinessDBObject.BusinessDBObjectPaths.UPDATEDDATE, new java.util.Date()),
+					BusinessDBObject.class);
+		} catch (Exception e) {
+			throw new HHDomainException(HighwayHelperConstants.INTERNAL_ERROR_CODE,
+					HighwayHelperConstants.INTERNAL_ERROR_MESSAGE);
+		}
+	}
+
 	/** Removes the user id from every business user list. */
 	public UpdateResult removeBusinessUser(String userId) throws HHDomainException {
 		try {

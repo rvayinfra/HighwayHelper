@@ -59,7 +59,12 @@ public final class CustomerOrderUtils {
 		if (items == null) {
 			return "";
 		}
-		return items.stream().filter(i -> i.getQuantity() > 0).map(i -> i.getName() + " x" + i.getQuantity())
+		// Half plates say (Half); the full plate says (Full) only when the same dish is also ordered as half
+		java.util.Set<String> hasHalf = items.stream().filter(OrderItem::isIshalfPlate).map(OrderItem::getName)
+				.collect(Collectors.toSet());
+		return items.stream().filter(i -> i.getQuantity() > 0)
+				.map(i -> i.getName() + (i.isIshalfPlate() ? " (Half)" : hasHalf.contains(i.getName()) ? " (Full)" : "")
+						+ " x" + i.getQuantity())
 				.collect(Collectors.joining(", "));
 	}
 

@@ -52,6 +52,11 @@ public class OrderDomainService {
 
 	}
 
+	/** The order refunded with this Razorpay refund id (rfnd_...), or null. */
+	public OrderDTO findByRefundReference(String refundReference) throws HHDomainException {
+		return transformToOrderDTO(orderTemplate.findOneBy(OrderDBObject.OrderDBObjectPaths.REFUNDREFERENCE, refundReference));
+	}
+
 	public OrderDTO findbyPaymentId(String paymentId) throws HHDomainException {
 
 		try {
@@ -221,6 +226,14 @@ public class OrderDomainService {
 		orderDTO.setEta(orderDBObject.getEta());
 		orderDTO.setEtaUpdatedTime(orderDBObject.getEtaUpdatedTime());
 		orderDTO.setExpectedArrivalTime(orderDBObject.getExpectedArrivalTime());
+		orderDTO.setRazorpayPaymentId(orderDBObject.getRazorpayPaymentId());
+		orderDTO.setRejectedBy(orderDBObject.getRejectedBy());
+		orderDTO.setRefundStatus(orderDBObject.getRefundStatus());
+		orderDTO.setRefundAmount(orderDBObject.getRefundAmount());
+		orderDTO.setRefundInitiatedAt(orderDBObject.getRefundInitiatedAt());
+		orderDTO.setRefundCompletedAt(orderDBObject.getRefundCompletedAt());
+		orderDTO.setRefundReference(orderDBObject.getRefundReference());
+		orderDTO.setRefundFailureReason(orderDBObject.getRefundFailureReason());
 		return orderDTO;
 	}
 
@@ -252,6 +265,14 @@ public class OrderDomainService {
 		orderDBJ.setEta(orderDTO.getEta());
 		orderDBJ.setEtaUpdatedTime(orderDTO.getEtaUpdatedTime());
 		orderDBJ.setExpectedArrivalTime(orderDTO.getExpectedArrivalTime());
+		orderDBJ.setRazorpayPaymentId(orderDTO.getRazorpayPaymentId());
+		orderDBJ.setRejectedBy(orderDTO.getRejectedBy());
+		orderDBJ.setRefundStatus(orderDTO.getRefundStatus());
+		orderDBJ.setRefundAmount(orderDTO.getRefundAmount());
+		orderDBJ.setRefundInitiatedAt(orderDTO.getRefundInitiatedAt());
+		orderDBJ.setRefundCompletedAt(orderDTO.getRefundCompletedAt());
+		orderDBJ.setRefundReference(orderDTO.getRefundReference());
+		orderDBJ.setRefundFailureReason(orderDTO.getRefundFailureReason());
 		return orderDBJ;
 	}
 
